@@ -39,6 +39,36 @@ export {
   type StudentCompletenessResult,
 };
 
+// --- Auto-generate Registration Number ---
+async function generateRegistrationNumber(
+  tx: Transaction,
+  enrolledOn?: string | null,
+): Promise<string> {
+  const year =
+    enrolledOn && /^\d{4}/.test(enrolledOn)
+      ? enrolledOn.slice(0, 4)
+      : String(new Date().getFullYear());
+  const prefix = `REG-${year}-`;
+
+  const existing = await tx
+    .select({ registrationNumber: s.studentEnrollments.registrationNumber })
+    .from(s.studentEnrollments)
+    .where(ilike(s.studentEnrollments.registrationNumber, `${prefix}%`));
+
+  let maxSeq = 0;
+  for (const row of existing) {
+    const val = row.registrationNumber;
+    if (!val) continue;
+    const suffix = val.slice(prefix.length);
+    if (/^\d+$/.test(suffix)) {
+      const n = Number.parseInt(suffix, 10);
+      if (n > maxSeq) maxSeq = n;
+    }
+  }
+
+  return `${prefix}${String(maxSeq + 1).padStart(3, "0")}`;
+}
+
 // --- Enums & Constants ---
 export const GENDERS = ["L", "P"] as const;
 export const STUDENT_STATUSES = [
@@ -680,9 +710,13 @@ export async function createStudentAtomic(
 
     // 4. Insert Enrollment Initial Record
     if (input.registration) {
+      const registrationNumber =
+        input.registration.registrationNumber?.trim() ||
+        (await generateRegistrationNumber(tx, input.student.enrolledOn));
+
       await tx.insert(s.studentEnrollments).values({
         studentId,
-        registrationNumber: input.registration.registrationNumber,
+        registrationNumber,
         registrationType: input.registration.registrationType || "NEW_STUDENT",
         registrationDate: input.registration.registrationDate,
         acceptedDate: input.registration.acceptedDate,
@@ -1240,10 +1274,15 @@ export async function updateStudentProfile(
         .limit(1);
 
       if (existingEnroll) {
+        const registrationNumber =
+          input.registration.registrationNumber?.trim() ||
+          existingEnroll.registrationNumber ||
+          (await generateRegistrationNumber(tx, input.student.enrolledOn));
+
         await tx
           .update(s.studentEnrollments)
           .set({
-            registrationNumber: input.registration.registrationNumber,
+            registrationNumber,
             registrationType: input.registration.registrationType || "NEW_STUDENT",
             registrationDate: input.registration.registrationDate,
             acceptedDate: input.registration.acceptedDate,
@@ -1258,10 +1297,14 @@ export async function updateStudentProfile(
           })
           .where(eq(s.studentEnrollments.id, existingEnroll.id));
       } else {
+        const registrationNumber =
+          input.registration.registrationNumber?.trim() ||
+          (await generateRegistrationNumber(tx, input.student.enrolledOn));
+
         await tx.insert(s.studentEnrollments).values({
           studentId,
           classId: input.student.classId,
-          registrationNumber: input.registration.registrationNumber,
+          registrationNumber,
           registrationType: input.registration.registrationType || "NEW_STUDENT",
           registrationDate: input.registration.registrationDate,
           acceptedDate: input.registration.acceptedDate,

@@ -243,9 +243,6 @@ export function StudentFormView({
   // --- Section 03: Registrasi & Akademik ---
   const initialEnrollment = initialFullProfile?.enrollments?.[0];
   const initialReg = initialFullProfile?.registration || initialEnrollment;
-  const [registrationNumber, setRegistrationNumber] = useState(
-    initialReg?.registrationNumber || "",
-  );
   const [registrationType, setRegistrationType] = useState<"NEW_STUDENT" | "TRANSFER_STUDENT">(
     initialReg?.registrationType || "NEW_STUDENT",
   );
@@ -727,7 +724,7 @@ export function StudentFormView({
         sameAsIdentity,
       },
       registration: {
-        registrationNumber: registrationNumber.trim() || null,
+        registrationNumber: initialReg?.registrationNumber || null,
         registrationType,
         registrationDate: registrationDate || null,
         acceptedDate: acceptedDate || null,
@@ -1578,7 +1575,7 @@ export function StudentFormView({
                     03. Registrasi & Akademik
                   </h2>
                   <p className="text-xs text-muted-foreground">
-                    Tentukan nomor registrasi penerimaan, kelas penempatan aktif, dan riwayat sekolah sebelumnya.
+                    Tentukan jenis pendaftaran, kelas penempatan aktif, dan riwayat sekolah sebelumnya. Nomor pendaftaran dibuat otomatis oleh sistem.
                   </p>
                 </div>
 
@@ -1592,15 +1589,7 @@ export function StudentFormView({
                     </div>
                   </CardHeader>
                   <CardContent className="p-5 space-y-4">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <FormField label="Nomor Pendaftaran">
-                        <Input
-                          type="text"
-                          value={registrationNumber}
-                          onChange={(e) => setRegistrationNumber(e.target.value)}
-                          placeholder="Contoh: REG-2026-001"
-                        />
-                      </FormField>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                       <FormField label="Jenis Pendaftaran">
                         <Select
                           value={registrationType}
@@ -1610,9 +1599,6 @@ export function StudentFormView({
                           <option value="TRANSFER_STUDENT">Siswa Pindahan</option>
                         </Select>
                       </FormField>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <FormField label="Tanggal Masuk Sekolah" required>
                         <Input
                           type="date"
