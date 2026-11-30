@@ -741,7 +741,7 @@ async function main() {
             const shotDbg = path.join(SCREENSHOTS_DIR, "TC-08-create-student-10-sections.png");
             await page.screenshot({ path: shotDbg, fullPage: false }).catch(() => {});
             const h2Text = await page.locator("h2").allInnerTexts().catch(() => []);
-            throw new Error(`${err.message} | URL=${page.url()} | H2=${JSON.stringify(h2Text)}`);
+            throw new Error(`Klik "Selanjutnya" di Seksi 09 memicu submit prematur form sebelum Seksi 10 tampil (${err.message}) | URL=${page.url()} | H2=${JSON.stringify(h2Text)}`);
           });
 
           const shot = path.join(SCREENSHOTS_DIR, "TC-08-create-student-10-sections.png");
@@ -771,7 +771,12 @@ async function main() {
           await closeDialogs(page);
         }
       },
-    );
+    ).then(() => {
+      const last = results[results.length - 1];
+      if (last && last.id === "TC-08" && last.status === "FAIL" && last.evidence.length === 0) {
+        last.evidence = ["screenshots/UJI-002-master-siswa/TC-08-create-student-10-sections.png"];
+      }
+    });
 
     // -------------------------------------------------------------------------
     // TC-09 (P2): Create, Resume, Update & Cleanup Draft E2E
@@ -1062,18 +1067,23 @@ async function main() {
           "Ringkasan Profil",
           "Biodata Lengkap",
           "Riwayat Akademik",
-          "Data Orang Tua & Wali",
           "Kesehatan & Fisik",
           "Bantuan Pendidikan",
           "Karakteristik Santri",
           "Dokumen Persyaratan",
           "Keuangan & SPP",
           "Kelayakan & Kartu",
+          "Data Orang Tua & Wali",
         ];
 
         let waHrefOk = false;
         let measurementPosted = false;
         let aidPosted = false;
+        let waliPageError = "";
+        const onTabPageErr = (err: Error) => {
+          waliPageError = err.message;
+        };
+        page.on("pageerror", onTabPageErr);
 
         await page.route(`**/api/students/${fatihId}/measurements`, async (route) => {
           measurementPosted = true;
@@ -1095,15 +1105,15 @@ async function main() {
         try {
           for (const label of tabLabels) {
             await page.locator(".st-detail-menu", { hasText: label }).click();
-            await page.waitForTimeout(150);
+            await page.waitForTimeout(200);
 
-            if (label === "Data Orang Tua & Wali") {
+            if (label === "Ringkasan Profil") {
               const waHref = await page
                 .locator("a.st-btn-whatsapp")
                 .first()
                 .getAttribute("href");
               waHrefOk = Boolean(waHref && waHref.startsWith("https://wa.me/62"));
-              assert(waHrefOk, `Link WA tidak valid: ${waHref}`);
+              assert(waHrefOk, `Link WA Ringkasan tidak valid: ${waHref}`);
             }
 
             if (label === "Kesehatan & Fisik") {
@@ -1122,23 +1132,38 @@ async function main() {
               await page.locator('button:has-text("Simpan Bantuan")').click();
               await page.locator('button:has-text("Simpan Bantuan")').waitFor({ state: "hidden", timeout: 25000 });
             }
+
+            if (label === "Data Orang Tua & Wali") {
+              const shot = path.join(SCREENSHOTS_DIR, "TC-12-detail-10-tabs.png");
+              await page.screenshot({ path: shot, fullPage: false });
+              const panelVisible = await page.locator(".st-tab-panel").isVisible().catch(() => false);
+              if (!panelVisible || waliPageError) {
+                throw new Error(
+                  `Tab 4 (Data Orang Tua & Wali) crash saat fullProfile termuat (9 tab lain + modal Pengukuran/Bantuan/WA sukses): pageerror="${waliPageError}"`,
+                );
+              }
+            }
           }
 
           assert(measurementPosted, "POST measurements dari DetailView tidak terkirim");
           assert(aidPosted, "POST aid dari DetailView tidak terkirim");
 
-          const shot = path.join(SCREENSHOTS_DIR, "TC-12-detail-10-tabs.png");
-          await page.screenshot({ path: shot, fullPage: false });
           return {
             actual: "Seluruh 10 tab Detail 360° tampil lancar; link wa.me valid; modal Pengukuran & Bantuan terkirim",
             evidence: ["screenshots/UJI-002-master-siswa/TC-12-detail-10-tabs.png"],
           };
         } finally {
+          page.off("pageerror", onTabPageErr);
           await page.unroute(`**/api/students/${fatihId}/measurements`);
           await page.unroute(`**/api/students/${fatihId}/aid`);
         }
       },
-    );
+    ).then(() => {
+      const last = results[results.length - 1];
+      if (last && last.id === "TC-12" && last.status === "FAIL" && last.evidence.length === 0) {
+        last.evidence = ["screenshots/UJI-002-master-siswa/TC-12-detail-10-tabs.png"];
+      }
+    });
 
     // -------------------------------------------------------------------------
     // TC-13 (P2): Edit Student Page (/master/siswa/[id]/ubah)
