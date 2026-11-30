@@ -40,6 +40,7 @@ import type { AppState } from "@/server/state";
 import {
   formatDateIndo,
   formatDateTimeIndo,
+  formatLocalPhone,
   calculateAge,
   whatsappUrl,
   money,
@@ -1168,7 +1169,7 @@ export function StudentDetailView({
                             <div className="st-wali-card__body">
                               <div className="st-wali-card__row">
                                 <Phone size={12} />
-                                <span>{g.phone}</span>
+                                <span>{formatLocalPhone(g.phone)}</span>
                               </div>
                               <div
                                 style={{ marginTop: 8, display: "flex", gap: 8 }}
@@ -1633,7 +1634,7 @@ export function StudentDetailView({
                                 </div>
                                 <div>
                                   <span style={{ color: "var(--muted-foreground)", fontSize: 11, display: "block" }}>Telepon/WA:</span>
-                                  <strong>{m.phone || "—"}</strong>
+                                  <strong>{formatLocalPhone(m.phone) || "—"}</strong>
                                 </div>
                               </div>
                               {m.phone && (
@@ -1712,7 +1713,7 @@ export function StudentDetailView({
                           <div className="st-wali-card__body">
                             <div className="st-wali-card__row">
                               <Phone size={13} />
-                              <strong>{g.phone}</strong>
+                              <strong>{formatLocalPhone(g.phone)}</strong>
                             </div>
 
                             <div style={{ marginTop: 12, display: "flex", gap: 8 }}>

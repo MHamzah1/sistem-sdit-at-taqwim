@@ -21,6 +21,7 @@ import { Badge } from "@/src/components/Badge";
 import { DataForm, type Field, type FormSpec } from "@/src/components/DataForm";
 import { GuardianAccessModal, type GuardianAccessLink } from "@/src/components/modals";
 import { api } from "@/src/lib/api";
+import { formatLocalPhone } from "@/src/lib/formatters";
 import type { AppState } from "@/server/state";
 
 type Guardian = AppState["guardians"][number];
@@ -66,20 +67,26 @@ export default function MasterWaliPage() {
     if (!search.trim()) return true;
     const q = search.toLowerCase();
     const matchName = g.name.toLowerCase().includes(q);
-    const matchPhone = g.phone.includes(q);
+    const localPhone = formatLocalPhone(g.phone);
+    const matchPhone = localPhone.includes(q) || g.phone.includes(q);
     return matchName || matchPhone;
   });
 
   const guardianFields: Field[] = [
     { key: "name", label: "Nama Lengkap Wali Murid" },
-    { key: "phone", label: "Nomor WhatsApp (contoh: 08123456789)" },
+    {
+      key: "phone",
+      label: "Nomor WhatsApp (awali dengan 0, contoh: 081234567890)",
+      type: "tel",
+      placeholder: "081234567890",
+    },
   ];
 
   const handleAddGuardian = () => {
     setFormConfig({
       title: "Tambah Wali Murid",
       fields: guardianFields,
-      note: "Akses Portal Wali dibuat terpisah lewat tombol \"Buat Akses Portal\" setelah wali dihubungkan ke siswa.",
+      note: "Masukkan nomor diawali 0 (contoh: 081234567890). Akses Portal Wali dibuat terpisah lewat tombol \"Buat Akses Portal\" setelah wali dihubungkan ke siswa.",
       submit: async (values) => {
         await save("guardians", { name: values.name, phone: values.phone });
         setFormConfig(null);
@@ -93,9 +100,9 @@ export default function MasterWaliPage() {
       fields: guardianFields,
       initial: {
         name: g.name,
-        phone: g.phone,
+        phone: formatLocalPhone(g.phone),
       },
-      note: "Nomor WhatsApp otomatis disimpan dalam format internasional 62… dan ikut memperbarui nomor login portal serta kontak keluarga yang sesuai.",
+      note: "Nomor WhatsApp disimpan dalam format lokal Indonesia (diawali 0, contoh: 081234567890) dan ikut memperbarui nomor login portal serta kontak keluarga yang sesuai.",
       submit: async (values) => {
         const updated = await api<Guardian>(`guardians/${g.id}`, "PATCH", {
           name: values.name,
@@ -103,7 +110,7 @@ export default function MasterWaliPage() {
         });
         setFormConfig(null);
         await refresh();
-        setToast(`Data ${updated.name} diperbarui (${updated.phone})`);
+        setToast(`Data ${updated.name} diperbarui (${formatLocalPhone(updated.phone)})`);
       },
     });
   };
@@ -161,7 +168,7 @@ export default function MasterWaliPage() {
           label: "Pilih Wali Murid",
           options: guardians.map((g) => ({
             value: g.id,
-            label: `${g.name} (${g.phone})`,
+            label: `${g.name} (${formatLocalPhone(g.phone)})`,
           })),
         },
         {
@@ -321,7 +328,7 @@ export default function MasterWaliPage() {
                         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                           <Phone size={14} style={{ color: "#16613e" }} />
                           <span style={{ fontFamily: "monospace", fontSize: 13 }}>
-                            {g.phone}
+                            {formatLocalPhone(g.phone)}
                           </span>
                         </div>
                       </td>
@@ -514,7 +521,7 @@ export default function MasterWaliPage() {
                 Buat tautan atur ulang kata sandi untuk <strong>{confirmAccess.guardian.name}</strong>?
                 Wali akan dikeluarkan dari semua perangkat dan baru bisa masuk lagi setelah membuat
                 kata sandi baru lewat tautan. Pastikan permintaan ini datang dari nomor WhatsApp
-                wali yang terdaftar ({confirmAccess.guardian.phone}).
+                wali yang terdaftar ({formatLocalPhone(confirmAccess.guardian.phone)}).
               </p>
             ) : (
               <p>
@@ -549,7 +556,7 @@ export default function MasterWaliPage() {
           <div className="st-delete-modal-body">
             <p>
               Apakah Anda yakin ingin menghapus wali murid{" "}
-              <strong>{guardianToDelete.name}</strong> ({guardianToDelete.phone})?
+              <strong>{guardianToDelete.name}</strong> ({formatLocalPhone(guardianToDelete.phone)})?
             </p>
             <div className="st-modal-actions" style={{ marginTop: 20 }}>
               <button

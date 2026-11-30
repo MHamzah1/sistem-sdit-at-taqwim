@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { AlertTriangle, Check, Copy, MessageSquare } from "lucide-react";
 import { Modal } from "../Modal";
 import { Button } from "../ui/button";
+import { formatLocalPhone } from "@/src/lib/formatters";
 
 export type GuardianAccessLink = {
   guardianId: string;
@@ -57,7 +58,7 @@ export function GuardianAccessModal({
           </div>
           <div>
             <span className="block text-[11px] font-medium text-muted-foreground">Nomor WhatsApp</span>
-            <span className="font-semibold text-foreground font-mono">{guardian.phone}</span>
+            <span className="font-semibold text-foreground font-mono">{formatLocalPhone(guardian.phone)}</span>
           </div>
           <div>
             <span className="block text-[11px] font-medium text-muted-foreground">Tujuan</span>

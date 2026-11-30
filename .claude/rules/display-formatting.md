@@ -50,11 +50,13 @@ Gunakan kamus status resmi dari `src/data.ts` untuk menampilkan label status dal
 
 ---
 
-## 4. Normalisasi Nomor Telepon (`normalizePhone`)
+## 4. Normalisasi Nomor Telepon (`normalizePhone` & `whatsappUrl`)
 
-- Nomor telepon wali murid atau kontak sekolah dinormalisasi ke format internasional Indonesia tanpa karakter pemisah:
-  - Input: `0812-3456-7890` → Output: `6281234567890`.
-  - Format ini digunakan untuk menghasilkan tautan pesan WhatsApp reminder:
+- Nomor telepon wali murid, anggota keluarga, atau kontak sekolah dinormalisasi ke **format lokal Indonesia berawalan `0` tanpa karakter pemisah**:
+  - Input: `0812-3456-7890`, `6281234567890`, atau `+62 812-3456-7890` → Output: `081234567890`.
+  - Di antarmuka input & tampilan tabel/modal, gunakan helper `formatLocalPhone`, `sanitizePhoneInput`, dan `sanitizeLoginIdentifierInput` dari `src/lib/formatters.ts` agar pengguna selalu mengetik dan melihat awalan `0`.
+  - Khusus saat membangun tautan pesan WhatsApp (`https://wa.me/…`), konversikan awalan `0` → `62` di balik layar menggunakan `toWhatsAppPhone()` (server) atau `whatsappUrl()` / `toWhatsAppDigits()` (client):
     ```ts
-    const waUrl = `https://wa.me/${phone}?text=${encodeURIComponent(pesan)}`;
+    const waUrl = `${whatsappUrl(phone)}?text=${encodeURIComponent(pesan)}`;
+    // Menghasilkan: https://wa.me/6281234567890?text=...
     ```

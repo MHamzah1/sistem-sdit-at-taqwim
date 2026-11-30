@@ -51,7 +51,7 @@ export const users = pgTable(
   "users",
   {
     id: id(),
-    // Staf login dengan email; wali murid login dengan nomor WhatsApp (format 62…).
+    // Staf login dengan email; wali murid login dengan nomor WhatsApp (format 0…).
     email: text("email").unique(),
     phone: text("phone").unique(),
     name: text("name").notNull(),

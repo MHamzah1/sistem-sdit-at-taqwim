@@ -34,6 +34,7 @@ import { useApp } from "@/src/lib/context/AppContext";
 import { DataForm, type FormSpec } from "@/src/components/DataForm";
 import { CopyButton } from "@/src/components/CopyButton";
 import { api } from "@/src/lib/api";
+import { formatLocalPhone } from "@/src/lib/formatters";
 import type { AppState } from "@/server/state";
 
 type TabType = "profil" | "sekolah" | "pengguna" | "sistem";
@@ -138,7 +139,7 @@ export default function SystemConfigurationPage() {
     | undefined;
 
   const schoolName = schoolSetting?.schoolName || "SDIT AT-TAQWIM";
-  const schoolPhone = schoolSetting?.phone || "0812-3456-7890";
+  const schoolPhone = formatLocalPhone(schoolSetting?.phone) || "081234567890";
   const primaryRole = actor?.roles?.[0] || "USER";
 
   const userInitials = useMemo(() => {
@@ -158,7 +159,8 @@ export default function SystemConfigurationPage() {
         const q = searchUser.toLowerCase();
         const matchName = u.name.toLowerCase().includes(q);
         const matchEmail = (u.email ?? "").toLowerCase().includes(q);
-        const matchPhone = (u.phone ?? "").includes(q);
+        const matchPhone =
+          formatLocalPhone(u.phone).includes(q) || (u.phone ?? "").includes(q);
         if (!matchName && !matchEmail && !matchPhone) return false;
       }
       return true;
@@ -218,8 +220,10 @@ export default function SystemConfigurationPage() {
         },
         {
           key: "phone",
-          label: "Nomor WhatsApp Sekolah (Hotline TU)",
-          defaultValue: schoolSetting?.phone || "",
+          label: "Nomor WhatsApp Sekolah (Hotline TU, awali 0)",
+          type: "tel",
+          placeholder: "081234567890",
+          defaultValue: formatLocalPhone(schoolSetting?.phone),
           required: true,
         },
       ],
@@ -372,7 +376,9 @@ export default function SystemConfigurationPage() {
                 <Mail size={13} />
                 {actor?.email ? "Email Login" : "Nomor WhatsApp Login"}
               </span>
-              <span className="st-idcard__value">{actor?.email ?? actor?.phone}</span>
+              <span className="st-idcard__value">
+                {actor?.email ?? formatLocalPhone(actor?.phone)}
+              </span>
             </div>
             <div className="st-idcard__row">
               <span className="st-idcard__label">
@@ -914,7 +920,7 @@ export default function SystemConfigurationPage() {
                   <input
                     type="text"
                     className="st-search-input"
-                    placeholder="Cari pengguna berdasarkan nama atau email..."
+                    placeholder="Cari pengguna berdasarkan nama, email, atau no. WA..."
                     value={searchUser}
                     onChange={(e) => setSearchUser(e.target.value)}
                   />
@@ -996,7 +1002,7 @@ export default function SystemConfigurationPage() {
                         <tr>
                           <th style={{ width: 50 }}>No</th>
                           <th>Pengguna</th>
-                          <th>Alamat Email</th>
+                          <th>Email / No. WhatsApp</th>
                           <th>Status Akun</th>
                           <th>ID Pengguna</th>
                         </tr>
@@ -1042,7 +1048,7 @@ export default function SystemConfigurationPage() {
                                   <strong className="st-user-name">{u.name}</strong>
                                 </div>
                               </td>
-                              <td>{u.email ?? u.phone}</td>
+                              <td>{u.email ?? formatLocalPhone(u.phone)}</td>
                               <td>
                                 <span
                                   className={`st-status-pill ${

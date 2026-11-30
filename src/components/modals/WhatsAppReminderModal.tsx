@@ -7,7 +7,12 @@ import { Modal } from "../Modal";
 import { Select } from "../ui/select";
 import { Button } from "../ui/button";
 import { Badge } from "../ui/badge";
-import { money, formatMonthName } from "@/src/lib/formatters";
+import {
+  money,
+  formatMonthName,
+  formatLocalPhone,
+  toWhatsAppDigits,
+} from "@/src/lib/formatters";
 import {
   calculateArrearsRisk,
   buildReminderMessage,
@@ -35,9 +40,8 @@ export function WhatsAppReminderModal({
     ? data.guardians.find((g) => g.id === link.guardianId)
     : null;
   const guardianName = guardian ? guardian.name : "Wali Murid";
-  const rawPhone = guardian?.phone || "";
-  let cleanPhone = rawPhone.replace(/[\s()+.-]/g, "");
-  if (cleanPhone.startsWith("0")) cleanPhone = "62" + cleanPhone.slice(1);
+  const rawPhone = formatLocalPhone(guardian?.phone);
+  const cleanPhone = rawPhone ? toWhatsAppDigits(rawPhone) : "";
 
   const classroom = data.classes.find((c) => c.id === student.classId);
   const className = classroom ? classroom.name : "—";

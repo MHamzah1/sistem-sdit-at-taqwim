@@ -120,7 +120,7 @@ const FAMILIES: FamilyInput[] = [
       occupation: "KARYAWAN_SWASTA",
       institutionName: "PT Astra Otoparts Tbk",
       monthlyIncomeRange: "RP_5_JT_SD_20_JT",
-      phone: "6281211112222",
+      phone: "081211112222",
       email: "hendra.pratama@contoh.id",
     },
     mother: {
@@ -133,7 +133,7 @@ const FAMILIES: FamilyInput[] = [
       occupation: "GURU_DOSEN",
       institutionName: "TK Islam Al-Ikhlas Bekasi",
       monthlyIncomeRange: "RP_2_JT_SD_5_JT",
-      phone: "6281211112223",
+      phone: "081211112223",
       email: "dewi.anggraini@contoh.id",
     },
     primaryParent: "FATHER",
@@ -165,7 +165,7 @@ const FAMILIES: FamilyInput[] = [
       occupation: "WIRASWASTA",
       institutionName: "CV Kusuma Niaga Mandiri",
       monthlyIncomeRange: "RP_5_JT_SD_20_JT",
-      phone: "6281233334445",
+      phone: "081233334445",
       email: "arif.kusuma@contoh.id",
     },
     mother: {
@@ -178,7 +178,7 @@ const FAMILIES: FamilyInput[] = [
       occupation: "KARYAWAN_SWASTA",
       institutionName: "Bank Syariah Mandiri Cabang Bekasi",
       monthlyIncomeRange: "RP_5_JT_SD_20_JT",
-      phone: "6281233334444",
+      phone: "081233334444",
       email: "rina.kusuma@contoh.id",
     },
     primaryParent: "MOTHER",
@@ -210,7 +210,7 @@ const FAMILIES: FamilyInput[] = [
       occupation: "PEDAGANG",
       institutionName: "Toko Sembako Berkah Babelan",
       monthlyIncomeRange: "RP_2_JT_SD_5_JT",
-      phone: "6281255556666",
+      phone: "081255556666",
       email: "bambang.sutrisno@contoh.id",
     },
     mother: {
@@ -223,7 +223,7 @@ const FAMILIES: FamilyInput[] = [
       occupation: "IBU_RUMAH_TANGGA",
       institutionName: "-",
       monthlyIncomeRange: "TIDAK_BERPENGHASILAN",
-      phone: "6281255556667",
+      phone: "081255556667",
       email: "nurul.hidayah@contoh.id",
     },
     primaryParent: "FATHER",
@@ -255,7 +255,7 @@ const FAMILIES: FamilyInput[] = [
       occupation: "WIRASWASTA",
       institutionName: "Bengkel Motor Amanah",
       monthlyIncomeRange: "RP_1_JT_SD_2_JT",
-      phone: "6281277778889",
+      phone: "081277778889",
       email: "ahmad.fauzan@contoh.id",
     },
     mother: {
@@ -268,7 +268,7 @@ const FAMILIES: FamilyInput[] = [
       occupation: "WIRASWASTA",
       institutionName: "Katering Rumahan Ummi Siti",
       monthlyIncomeRange: "RP_2_JT_SD_5_JT",
-      phone: "6281277778888",
+      phone: "081277778888",
       email: "siti.rahmawati@contoh.id",
     },
     primaryParent: "MOTHER",
@@ -300,7 +300,7 @@ const FAMILIES: FamilyInput[] = [
       occupation: "PNS",
       institutionName: "Pemkab Bekasi — Dinas Pendidikan",
       monthlyIncomeRange: "RP_5_JT_SD_20_JT",
-      phone: "6281299990000",
+      phone: "081299990000",
       email: "dian.permana@contoh.id",
     },
     mother: {
@@ -313,7 +313,7 @@ const FAMILIES: FamilyInput[] = [
       occupation: "KARYAWAN_SWASTA",
       institutionName: "PT Bank Rakyat Indonesia Tbk",
       monthlyIncomeRange: "RP_5_JT_SD_20_JT",
-      phone: "6281299990001",
+      phone: "081299990001",
       email: "ratna.dewi@contoh.id",
     },
     primaryParent: "FATHER",
@@ -991,12 +991,12 @@ async function main() {
         .insert(s.systemSettings)
         .values({
           key: "school",
-          value: { schoolName: "SDIT AT-TAQWIM", phone: "6281234567890" },
+          value: { schoolName: "SDIT AT-TAQWIM", phone: "081234567890" },
         })
         .onConflictDoUpdate({
           target: s.systemSettings.key,
           set: {
-            value: { schoolName: "SDIT AT-TAQWIM", phone: "6281234567890" },
+            value: { schoolName: "SDIT AT-TAQWIM", phone: "081234567890" },
             updatedAt: new Date(),
           },
         });
@@ -1043,30 +1043,30 @@ async function main() {
         tx,
         roleIdByCode,
         tuUser.id,
-        { name: "Bpk. Hendra Pratama", phone: "6281211112222", mode: "ACTIVE" },
+        { name: "Bpk. Hendra Pratama", phone: "081211112222", mode: "ACTIVE" },
         waliFallbackHash,
       );
       const rinaUser = await ensureGuardianUser(
         tx,
         roleIdByCode,
         tuUser.id,
-        { name: "Ibu Rina Kusuma", phone: "6281233334444", mode: "PENDING" },
+        { name: "Ibu Rina Kusuma", phone: "081233334444", mode: "PENDING" },
         null,
       );
       const sitiUser = await ensureGuardianUser(
         tx,
         roleIdByCode,
         tuUser.id,
-        { name: "Ibu Siti Rahmawati", phone: "6281277778888", mode: "DISABLED" },
+        { name: "Ibu Siti Rahmawati", phone: "081277778888", mode: "DISABLED" },
         null,
       );
 
       const guardianConfigs = [
-        { name: "Bpk. Hendra Pratama", phone: "6281211112222", userId: hendraUser.id }, // ACCESS_ACTIVE
-        { name: "Ibu Rina Kusuma", phone: "6281233334444", userId: rinaUser.id }, // ACCESS_PENDING
-        { name: "Bpk. Bambang Sutrisno", phone: "6281255556666", userId: null }, // ACCESS_NONE
-        { name: "Ibu Siti Rahmawati", phone: "6281277778888", userId: sitiUser.id }, // ACCESS_DISABLED
-        { name: "Bpk. Dian Permana", phone: "6281299990000", userId: null }, // ACCESS_NONE
+        { name: "Bpk. Hendra Pratama", phone: "081211112222", userId: hendraUser.id }, // ACCESS_ACTIVE
+        { name: "Ibu Rina Kusuma", phone: "081233334444", userId: rinaUser.id }, // ACCESS_PENDING
+        { name: "Bpk. Bambang Sutrisno", phone: "081255556666", userId: null }, // ACCESS_NONE
+        { name: "Ibu Siti Rahmawati", phone: "081277778888", userId: sitiUser.id }, // ACCESS_DISABLED
+        { name: "Bpk. Dian Permana", phone: "081299990000", userId: null }, // ACCESS_NONE
       ];
 
       const guardianMap = new Map<string, string>();

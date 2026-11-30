@@ -72,8 +72,42 @@ export function calculateAge(birthDate: string | null | undefined): string {
   return age >= 0 ? `${age} tahun` : "—";
 }
 
-export function whatsappUrl(phone: string): string {
+export function formatLocalPhone(phone: string | null | undefined): string {
+  if (!phone) return "";
+  const cleaned = phone.replace(/[\s()+.-]/g, "");
+  if (cleaned.startsWith("62")) return "0" + cleaned.slice(2);
+  return cleaned;
+}
+
+export function sanitizePhoneInput(value: string): string {
+  const compact = value.replace(/[^\d+]/g, "");
+  if (compact.startsWith("+62")) {
+    return "0" + compact.slice(3).replace(/\D/g, "");
+  }
+  const digits = compact.replace(/\D/g, "");
+  if (digits.startsWith("62")) {
+    return "0" + digits.slice(2);
+  }
+  return digits;
+}
+
+export function sanitizeLoginIdentifierInput(value: string): string {
+  const trimmed = value.trimStart();
+  if (!trimmed || trimmed.includes("@") || /[a-zA-Z]/.test(trimmed)) {
+    return value;
+  }
+  const compact = trimmed.replace(/[\s()+.-]/g, "");
+  if (trimmed.startsWith("+62") || /^62[1-9]/.test(compact)) {
+    return "0" + compact.slice(2);
+  }
+  return value;
+}
+
+export function toWhatsAppDigits(phone: string): string {
   const digits = (phone || "").replace(/[^0-9]/g, "");
-  const formatted = digits.startsWith("0") ? `62${digits.slice(1)}` : digits;
-  return `https://wa.me/${formatted}`;
+  return digits.startsWith("0") ? `62${digits.slice(1)}` : digits;
+}
+
+export function whatsappUrl(phone: string): string {
+  return `https://wa.me/${toWhatsAppDigits(phone)}`;
 }

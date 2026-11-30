@@ -34,7 +34,12 @@ import {
   type ExamCardData,
 } from "@/src/components/modals";
 import { DataForm, type FormSpec } from "@/src/components/DataForm";
-import { money, formatMonthName, formatDateIndo } from "@/src/lib/formatters";
+import {
+  money,
+  formatMonthName,
+  formatDateIndo,
+  sanitizePhoneInput,
+} from "@/src/lib/formatters";
 import { receiptNumber } from "@/src/lib/calculations";
 import { api } from "@/src/lib/api";
 import { cn } from "@/src/lib/utils";
@@ -643,11 +648,17 @@ export default function DashboardPage() {
                       No. Telepon / WhatsApp
                     </label>
                     <input
-                      type="text"
+                      type="tel"
+                      inputMode="tel"
                       className="w-full px-2.5 py-1.5 border rounded-lg text-xs bg-background"
                       placeholder="Contoh: 081234567890"
                       value={changeForm.phone}
-                      onChange={(e) => setChangeForm({ ...changeForm, phone: e.target.value })}
+                      onChange={(e) =>
+                        setChangeForm({
+                          ...changeForm,
+                          phone: sanitizePhoneInput(e.target.value),
+                        })
+                      }
                     />
                   </div>
                   <div>

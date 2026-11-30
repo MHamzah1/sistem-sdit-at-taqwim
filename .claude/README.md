@@ -17,7 +17,7 @@ Aturan lengkap: [`rules/alur-kerja.md`](rules/alur-kerja.md).
 | **Isu** | Fitur sudah ada, tapi rusak/salah/bug | `ISU-NNN` | `docs/isu/ISU-NNN-[nama]/` |
 | **Revisi** | Fitur sudah ada dan benar, tetapi ingin diubah alurnya | `REV-NNN` | `docs/revisi/REV-NNN-[nama].md` |
 | **Data** | Perubahan skema atau migrasi data PostgreSQL | `DAT-NNN` | `docs/data/DAT-NNN-[nama].md` |
-| **Uji** | Uji live browser (Playwright) | `UJI-NNN` (`TC-NN`) | `docs/uji/UJI-NNN-[menu]/` |
+| **Uji** | Uji live browser (Playwright) | `UJI-NNN` (`TC-NN`) | Laporan: `docs/uji/UJI-NNN-[menu]/laporan.md` · Screenshot (gitignored): `screenshots/UJI-NNN-[menu]/` |
 
 ---
 
@@ -117,7 +117,7 @@ stateDiagram-v2
 | | `/data-jalankan` | Jalankan migrasi Drizzle/script DAT yang disetujui | Ubah DB dev |
 | | `/db-bandingkan` | Bandingkan skema `schema.ts` terhadap migrasi | **Read-only** |
 | | `/db-sinkron` | Terapkan migrasi tertunda ke DB development | Ubah DB dev |
-| **Uji** | `/uji-browser` | Test case P0–P5, Playwright Chromium, tangkapan layar | Baca & UI |
+| **Uji** | `/uji-browser` | Test case P0–P5, Playwright Chromium, laporan di `docs/uji/`, screenshot lokal di `screenshots/` (gitignored) | Baca & UI |
 | **Verifikasi** | `/verifikasi` | Jalankan `typecheck`, `test` (PGlite), `next build`, audit diff | Baca & Run |
 | | `/laporan` | Tutup tiket ke `.development-history/` dan status selesai | Tulis docs |
 | **Audit** | `/audit-kode` | Sapuan bug berisiko, celah otorisasi, dan debt (di chat) | Read-only |

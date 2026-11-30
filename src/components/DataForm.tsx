@@ -6,12 +6,14 @@ import { Input } from "./ui/input";
 import { Select } from "./ui/select";
 import { Button } from "./ui/button";
 import { Loader2, AlertCircle } from "lucide-react";
+import { sanitizePhoneInput } from "@/src/lib/formatters";
 import { cn } from "@/src/lib/utils";
 
 export type Field = {
   key: string;
   label: string;
   type?: string;
+  placeholder?: string;
   options?: { value: string; label: string }[];
   required?: boolean;
   min?: number;
@@ -146,6 +148,8 @@ export function DataForm({
                     aria-label={field.label}
                     name={field.key}
                     type={field.type || "text"}
+                    placeholder={field.placeholder}
+                    inputMode={field.type === "tel" ? "tel" : undefined}
                     defaultValue={String(value ?? "")}
                     required={field.required !== false}
                     min={field.min}
@@ -153,6 +157,15 @@ export function DataForm({
                     maxLength={field.type === "password" ? 128 : 300}
                     autoComplete={
                       field.type === "password" ? "new-password" : undefined
+                    }
+                    onChange={
+                      field.type === "tel"
+                        ? (e) => {
+                            e.currentTarget.value = sanitizePhoneInput(
+                              e.currentTarget.value,
+                            );
+                          }
+                        : undefined
                     }
                   />
                 )}

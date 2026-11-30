@@ -16,7 +16,7 @@ Setiap pekerjaan dikelompokkan ke dalam **satu objek**. Tentukan objeknya terleb
 | Sudah ada, tapi rusak/salah/bug | **Isu** | `ISU-NNN` | `docs/isu/ISU-NNN-[nama]/` |
 | Sudah ada & benar, ingin diubah | **Revisi** | `REV-NNN` | `docs/revisi/REV-NNN-[nama].md` |
 | Eksekusi perubahan/migrasi skema database | **Data** | `DAT-NNN` | `docs/data/DAT-NNN-[nama].md` |
-| Uji live browser (Playwright) | **Uji** | `UJI-NNN` (kasus `TC-NN`) | `docs/uji/UJI-NNN-[menu]/` |
+| Uji live browser (Playwright) | **Uji** | `UJI-NNN` (kasus `TC-NN`) | Laporan: `docs/uji/UJI-NNN-[menu]/laporan.md` · Screenshot (lokal, gitignored): `screenshots/UJI-NNN-[menu]/` |
 
 ---
 

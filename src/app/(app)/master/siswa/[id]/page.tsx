@@ -13,6 +13,7 @@ import {
   type ExamCardData,
 } from "@/src/components/modals";
 import { api } from "@/src/lib/api";
+import { formatLocalPhone } from "@/src/lib/formatters";
 import type { AppState } from "@/server/state";
 
 type Student = AppState["students"][number];
@@ -252,7 +253,7 @@ export default function DetailSiswaPage({
                 <option value="">-- Pilih dari direktori wali murid --</option>
                 {state.guardians.map((g) => (
                   <option key={g.id} value={g.id}>
-                    {g.name} ({g.phone})
+                    {g.name} ({formatLocalPhone(g.phone)})
                   </option>
                 ))}
               </select>

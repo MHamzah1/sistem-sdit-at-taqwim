@@ -33,6 +33,7 @@ import {
   reviewDispensation,
   reviewPayment,
   today,
+  toWhatsAppPhone,
   uuid,
 } from "./business";
 import {
@@ -88,7 +89,7 @@ const LOGIN_FAILED_MESSAGE = "Email/nomor WhatsApp atau kata sandi salah";
 // Origin publik untuk tautan aktivasi: APP_ORIGIN (production) atau origin request.
 const appOrigin = (request: Request) =>
   process.env.APP_ORIGIN || new URL(request.url).origin;
-// "@" → email (staf); selain itu → nomor WhatsApp wali yang dinormalkan ke 62….
+// "@" → email (staf); selain itu → nomor WhatsApp wali yang dinormalkan ke 0….
 // Format yang tidak valid menghasilkan null, lalu diperlakukan sama dengan akun tidak ditemukan.
 function loginIdentity(
   identifier: string,
@@ -183,7 +184,10 @@ export async function handle(
               .where(
                 identity.kind === "email"
                   ? eq(s.users.email, identity.value)
-                  : eq(s.users.phone, identity.value),
+                  : inArray(s.users.phone, [
+                      identity.value,
+                      toWhatsAppPhone(identity.value),
+                    ]),
               )
           )[0]
         : undefined;
@@ -1052,7 +1056,7 @@ export async function handle(
 
       return json({
         message,
-        url: `https://wa.me/${normalizePhone(guardian.phone)}?text=${encodeURIComponent(message)}`,
+        url: `https://wa.me/${toWhatsAppPhone(guardian.phone)}?text=${encodeURIComponent(message)}`,
         phone: normalizePhone(guardian.phone),
         guardianName: guardian.name,
         studentName: student.name,

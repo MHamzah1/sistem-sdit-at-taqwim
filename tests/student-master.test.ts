@@ -282,6 +282,7 @@ test("maskNik and maskPhone: masks sensitive identity data correctly", () => {
   assert.equal(maskNik(null), "-");
 
   assert.equal(maskPhone("081234567890"), "0812****7890");
+  assert.equal(maskPhone("6281234567890"), "0812****7890");
   assert.equal(maskPhone("1234"), "1234");
   assert.equal(maskPhone(null), "-");
 });
@@ -1535,9 +1536,23 @@ test("ISU-001 (RED): Fallback skema dasar 30-tabel menangani cause.code 42P01/42
       JENIS_KELAMIN: "P",
       KELAS: "Kelas 1A",
       TANGGAL_MASUK: "2026-07-13",
+      NO_HP_WALI: "+62 812-3456-7890",
     },
   ]);
   assert.equal(preview.validRowsCount, 1);
+  assert.equal(preview.rows[0].guardianPhone, "081234567890");
+
+  const invalidPhonePreview = await previewStudentImport(db, actor, [
+    {
+      NIS: "262799009",
+      NAMA_LENGKAP: "Calon Siswa Import Invalid HP",
+      JENIS_KELAMIN: "L",
+      KELAS: "Kelas 1A",
+      TANGGAL_MASUK: "2026-07-13",
+      NO_HP_WALI: "1234",
+    },
+  ]);
+  assert.equal(invalidPhonePreview.invalidRowsCount, 1);
 
   // 3. Simulasi skema dasar 30 tabel (tanpa student_drafts & kolom nickname/V3)
   await db.execute(sql`DROP TABLE IF EXISTS student_drafts CASCADE`);

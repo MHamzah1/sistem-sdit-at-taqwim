@@ -432,8 +432,10 @@ export function maskNik(nik: string | null | undefined): string {
 
 export function maskPhone(phone: string | null | undefined): string {
   if (!phone) return "-";
-  if (phone.length < 8) return phone;
-  return phone.slice(0, 4) + "****" + phone.slice(-4);
+  const local =
+    phone.startsWith("62") && phone.length >= 8 ? "0" + phone.slice(2) : phone;
+  if (local.length < 8) return local;
+  return local.slice(0, 4) + "****" + local.slice(-4);
 }
 
 // --- Atomic CRUD Functions ---
@@ -1062,7 +1064,15 @@ export async function searchFamilyMembers(
   query: string,
 ) {
   allow(actor, "master");
-  const q = `%${query.trim()}%`;
+  const trimmed = query.trim();
+  const q = `%${trimmed}%`;
+  const digits = trimmed.replace(/[\s()+.-]/g, "");
+  const phoneConditions = [ilike(s.familyMembers.phone, q)];
+  if (/^0\d+$/.test(digits)) {
+    phoneConditions.push(ilike(s.familyMembers.phone, `%62${digits.slice(1)}%`));
+  } else if (/^62\d+$/.test(digits)) {
+    phoneConditions.push(ilike(s.familyMembers.phone, `%0${digits.slice(2)}%`));
+  }
   const members = await db
     .select()
     .from(s.familyMembers)
@@ -1070,7 +1080,7 @@ export async function searchFamilyMembers(
       or(
         ilike(s.familyMembers.fullName, q),
         ilike(s.familyMembers.nik, q),
-        ilike(s.familyMembers.phone, q),
+        ...phoneConditions,
       ),
     )
     .limit(20);
@@ -2279,7 +2289,7 @@ export async function reviewProfileChange(
       }
 
       // 3. Apply guardian phone updates if present in patch.
-      // Dinormalkan dulu (62…) dan disinkronkan ke nomor login akun wali (KF-18);
+      // Dinormalkan dulu (0…) dan disinkronkan ke nomor login akun wali (KF-18);
       // nomor tidak valid → 422 dan seluruh approval dibatalkan.
       const newPhone = patch.phone || patch.guardianPhone;
       if (newPhone) {
@@ -2524,9 +2534,18 @@ export async function previewStudentImport(
     const motherName =
       (raw["NAMA_IBU"] || raw["IBU"] || raw["motherName"] || "").trim() ||
       null;
-    const guardianPhone =
+    const rawGuardianPhone =
       (raw["NO_HP_WALI"] || raw["HP"] || raw["guardianPhone"] || "").trim() ||
       null;
+    let guardianPhone: string | null = null;
+    if (rawGuardianPhone) {
+      try {
+        guardianPhone = normalizePhone(rawGuardianPhone);
+      } catch {
+        // Error ditambahkan setelah array errors diinisialisasi di bawah
+        guardianPhone = rawGuardianPhone;
+      }
+    }
     const address = (raw["ALAMAT"] || raw["address"] || "").trim() || null;
 
     // Parse enrolledOn date
@@ -2626,6 +2645,16 @@ export async function previewStudentImport(
 
     if (birthDate && !/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) {
       errors.push("Format tanggal lahir harus YYYY-MM-DD");
+    }
+
+    if (rawGuardianPhone) {
+      try {
+        guardianPhone = normalizePhone(rawGuardianPhone);
+      } catch {
+        errors.push(
+          `Nomor HP wali "${rawGuardianPhone}" tidak valid (awali dengan 0, contoh: 081234567890)`,
+        );
+      }
     }
 
     let resolvedClassId: string | null = null;
@@ -2872,11 +2901,14 @@ export async function commitStudentImport(
 
         // Add father if provided
         if (row.fatherName) {
+          const normalizedPhone = row.guardianPhone
+            ? normalizePhone(row.guardianPhone)
+            : null;
           const [father] = await tx
             .insert(s.familyMembers)
             .values({
               fullName: row.fatherName,
-              phone: row.guardianPhone,
+              phone: normalizedPhone,
               address: row.address,
               lifeStatus: "ALIVE",
             })

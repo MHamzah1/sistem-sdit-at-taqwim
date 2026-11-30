@@ -3,6 +3,7 @@
 import React, { useState, useRef, useEffect, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/src/lib/api";
+import { sanitizeLoginIdentifierInput, whatsappUrl } from "@/src/lib/formatters";
 import {
   LogIn,
   Eye,
@@ -26,7 +27,7 @@ export default function MasukPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [showHelpModal, setShowHelpModal] = useState(false);
-  const [schoolPhone, setSchoolPhone] = useState("6281234567890");
+  const [schoolPhone, setSchoolPhone] = useState("081234567890");
   const [activated, setActivated] = useState(false);
   const passwordInputRef = useRef<HTMLInputElement>(null);
 
@@ -73,7 +74,7 @@ export default function MasukPage() {
 
     try {
       await api("auth/login", "POST", {
-        identifier: identifier.trim(),
+        identifier: sanitizeLoginIdentifierInput(identifier.trim()),
         password,
         rememberMe,
       });
@@ -214,7 +215,7 @@ export default function MasukPage() {
             <h2 className="payoneer-title">Masuk ke Sistem</h2>
             <p className="payoneer-subtitle">
               Staf sekolah masuk dengan email. Wali murid masuk dengan nomor
-              WhatsApp yang terdaftar di sekolah.
+              WhatsApp yang terdaftar di sekolah (awali dengan 0, mis. 0812…).
             </p>
 
             {activated && !error && (
@@ -262,9 +263,11 @@ export default function MasukPage() {
                   autoCapitalize="none"
                   spellCheck={false}
                   aria-label="Email atau Nomor WhatsApp"
-                  placeholder="Email atau Nomor WhatsApp"
+                  placeholder="Email atau Nomor WhatsApp (08…)"
                   value={identifier}
-                  onChange={(e) => setIdentifier(e.target.value)}
+                  onChange={(e) =>
+                    setIdentifier(sanitizeLoginIdentifierInput(e.target.value))
+                  }
                   className="payoneer-input-pill"
                   disabled={busy}
                 />
@@ -354,7 +357,7 @@ export default function MasukPage() {
             <span>© 2026 SDIT AT-TAQWIM. All rights reserved.</span>
             <div className="payoneer-footer-links">
               <a
-                href={`https://wa.me/${schoolPhone}?text=Halo%20Tata%20Usaha%20SDIT%20AT-TAQWIM,%20saya%20butuh%20bantuan%20akses%20login%20sistem`}
+                href={`${whatsappUrl(schoolPhone)}?text=Halo%20Tata%20Usaha%20SDIT%20AT-TAQWIM,%20saya%20butuh%20bantuan%20akses%20login%20sistem`}
                 target="_blank"
                 rel="noopener noreferrer"
               >
@@ -439,7 +442,7 @@ export default function MasukPage() {
                   <strong>Akun Wali Murid:</strong> Akses portal dibuat oleh
                   Tata Usaha. Anda akan menerima tautan aktivasi lewat WhatsApp
                   untuk membuat kata sandi sendiri, lalu masuk dengan nomor
-                  WhatsApp yang terdaftar di sekolah.
+                  WhatsApp yang terdaftar di sekolah (diawali 0, contoh 0812…).
                 </li>
                 <li>
                   <strong>Lupa Kata Sandi:</strong> Hubungi TU dari nomor
@@ -473,7 +476,7 @@ export default function MasukPage() {
                 Tutup
               </button>
               <a
-                href={`https://wa.me/${schoolPhone}?text=${encodeURIComponent(
+                href={`${whatsappUrl(schoolPhone)}?text=${encodeURIComponent(
                   "Assalamu'alaikum Tata Usaha SDIT AT-TAQWIM, saya lupa kata sandi Portal Wali Murid. Mohon dikirimkan tautan atur ulang kata sandi.",
                 )}`}
                 target="_blank"

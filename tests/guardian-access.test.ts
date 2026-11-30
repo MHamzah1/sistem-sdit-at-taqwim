@@ -130,7 +130,7 @@ test("TGS-022: login dengan email staf dan nomor WhatsApp wali", async (t) => {
     const password = "Wali-Sandi-Kuat-01";
     const wali = await insertUser(f, {
       name: "Wali Uji",
-      phone: "6281234567890",
+      phone: "081234567890",
       password,
       role: "WALI_MURID",
     });
@@ -145,10 +145,24 @@ test("TGS-022: login dengan email staf dan nomor WhatsApp wali", async (t) => {
         const body = await res.json();
         assert.equal(res.status, 200, `${identifier}: ${JSON.stringify(body)}`);
         assert.equal(body.actor.id, wali.id);
-        assert.equal(body.actor.phone, "6281234567890");
+        assert.equal(body.actor.phone, "081234567890");
         assert.equal(body.actor.email, null);
         assert.ok(res.headers.get("set-cookie")?.startsWith("taqwim_session="));
       }
+    });
+
+    await t.test("wali dengan nomor lama 62… di DB tetap bisa login memakai 08…", async () => {
+      await insertUser(f, {
+        name: "Wali Legacy 62",
+        phone: "6281574865632",
+        password,
+        role: "WALI_MURID",
+      });
+      const res = await call(f, "auth/login", "POST", {
+        identifier: "081574865632",
+        password,
+      });
+      assert.equal(res.status, 200);
     });
 
     await t.test("staf login dengan email, huruf besar dinormalkan", async () => {
@@ -180,7 +194,7 @@ test("TGS-022: login dengan email staf dan nomor WhatsApp wali", async (t) => {
     await t.test("akun yang belum aktivasi tidak bisa login", async () => {
       await insertUser(f, {
         name: "Wali Belum Aktif",
-        phone: "6281300000001",
+        phone: "081300000001",
         password,
         role: "WALI_MURID",
         activated: false,
@@ -225,7 +239,7 @@ test("TGS-022: login dengan email staf dan nomor WhatsApp wali", async (t) => {
       await assert.rejects(
         f.db
           .insert(s.users)
-          .values({ name: "Nomor Ganda", phone: "6281234567890", passwordHash: "x" }),
+          .values({ name: "Nomor Ganda", phone: "081234567890", passwordHash: "x" }),
       );
     });
 
@@ -281,7 +295,7 @@ test("TGS-023: TU membuat akses portal wali dan tautan aktivasi WhatsApp", async
       newUserId = g.userId!;
       const [user] = await f.db.select().from(s.users).where(eq(s.users.id, newUserId));
       assert.equal(user.email, null);
-      assert.equal(user.phone, "6281211110001");
+      assert.equal(user.phone, "081211110001");
       assert.equal(user.activatedAt, null);
       assert.equal(user.active, true);
       const roles = await f.db
@@ -315,7 +329,7 @@ test("TGS-023: TU membuat akses portal wali dan tautan aktivasi WhatsApp", async
       const none = await json(f, `guardians/${noStudent.id}/access`, "POST", {}, tuCookie);
       assert.equal(none.status, 422);
       assert.equal(none.body.error, "Hubungkan wali ke siswa terlebih dahulu");
-      await insertUser(f, { name: "Pemakai Nomor", phone: "6281211110003", password: staffPassword, role: "WALI_MURID" });
+      await insertUser(f, { name: "Pemakai Nomor", phone: "081211110003", password: staffPassword, role: "WALI_MURID" });
       assert.equal((await json(f, `guardians/${taken.id}/access`, "POST", {}, tuCookie)).status, 409);
       assert.equal((await json(f, `guardians/${noStudent.id}/access`, "POST", {}, kepsekCookie)).status, 403);
       assert.equal((await json(f, "guardians/bukan-uuid/access", "POST", {}, tuCookie)).status, 422);
@@ -381,7 +395,11 @@ test("TGS-024: aktivasi wali dengan verifikasi NIS dan kebijakan sandi", async (
       assert.equal(res.body.purpose, "ACTIVATION");
       assert.ok(res.body.expiresAt);
       const text = JSON.stringify(res.body);
-      assert.ok(!text.includes("Ibu Aktivasi") && !text.includes("6281211110011"));
+      assert.ok(
+        !text.includes("Ibu Aktivasi") &&
+          !text.includes("081211110011") &&
+          !text.includes("6281211110011"),
+      );
       assert.equal((await json(f, "auth/activation/status", "POST", { token: "a".repeat(64) })).body.status, "INVALID");
       assert.equal((await json(f, "auth/activation/status", "POST", { token: "bukan-token" })).body.status, "INVALID");
     });
@@ -621,9 +639,9 @@ test("TGS-026: perubahan nomor WhatsApp wali ikut mengubah nomor login", async (
       const cookie = await loginCookie(f, "081211110041", passA);
       const res = await json(f, `guardians/${gA.id}`, "PATCH", { name: gA.name, phone: "0813-1111-0041" });
       assert.equal(res.status, 200, JSON.stringify(res.body));
-      assert.equal(res.body.phone, "6281311110041");
+      assert.equal(res.body.phone, "081311110041");
       const [user] = await f.db.select().from(s.users).where(eq(s.users.id, gA.userId));
-      assert.equal(user.phone, "6281311110041");
+      assert.equal(user.phone, "081311110041");
       assert.equal((await call(f, "auth/login", "POST", { identifier: "081211110041", password: passA })).status, 401);
       assert.equal((await call(f, "auth/login", "POST", { identifier: "081311110041", password: passA })).status, 200);
       assert.equal((await call(f, "auth/me", "GET", undefined, cookie)).status, 200); // sesi lama tetap valid
@@ -634,8 +652,8 @@ test("TGS-026: perubahan nomor WhatsApp wali ikut mengubah nomor login", async (
       assert.equal(res.status, 409);
       const [g] = await f.db.select().from(s.guardians).where(eq(s.guardians.id, gA.id));
       const [user] = await f.db.select().from(s.users).where(eq(s.users.id, gA.userId));
-      assert.equal(g.phone, "6281311110041");
-      assert.equal(user.phone, "6281311110041");
+      assert.equal(g.phone, "081311110041");
+      assert.equal(user.phone, "081311110041");
     });
 
     await t.test("approval biodata berisi nomor mentah → tersimpan baku di guardians & users", async () => {
@@ -652,8 +670,8 @@ test("TGS-026: perubahan nomor WhatsApp wali ikut mengubah nomor login", async (
       assert.equal(review.status, 200, JSON.stringify(review.body));
       const [g] = await f.db.select().from(s.guardians).where(eq(s.guardians.id, gA.id));
       const [user] = await f.db.select().from(s.users).where(eq(s.users.id, gA.userId));
-      assert.equal(g.phone, "6281311110099");
-      assert.equal(user.phone, "6281311110099");
+      assert.equal(g.phone, "081311110099");
+      assert.equal(user.phone, "081311110099");
     });
 
     await t.test("approval biodata dengan nomor tidak valid → 422, tidak ada perubahan", async () => {
@@ -668,7 +686,7 @@ test("TGS-026: perubahan nomor WhatsApp wali ikut mengubah nomor login", async (
       const review = await json(f, `student-profile-change-requests/${req.body.id}/review`, "POST", { approved: true });
       assert.equal(review.status, 422);
       const [g] = await f.db.select().from(s.guardians).where(eq(s.guardians.id, gA.id));
-      assert.equal(g.phone, "6281311110099");
+      assert.equal(g.phone, "081311110099");
     });
 
     await t.test("wali tanpa akun: PATCH nomor hanya mengubah guardians.phone", async () => {
@@ -676,7 +694,7 @@ test("TGS-026: perubahan nomor WhatsApp wali ikut mengubah nomor login", async (
       const before = await f.db.select({ id: s.users.id, phone: s.users.phone }).from(s.users);
       const res = await json(f, `guardians/${gC.id}`, "PATCH", { name: gC.name, phone: "081311110043" });
       assert.equal(res.status, 200);
-      assert.equal(res.body.phone, "6281311110043");
+      assert.equal(res.body.phone, "081311110043");
       const after = await f.db.select({ id: s.users.id, phone: s.users.phone }).from(s.users);
       assert.deepEqual(after.sort((a, b) => a.id.localeCompare(b.id)), before.sort((a, b) => a.id.localeCompare(b.id)));
     });
@@ -761,11 +779,11 @@ test("ISU-004: urutan wali tetap stabil dan nomor family_members tersinkron saat
 
     const [father] = await f.db
       .insert(s.familyMembers)
-      .values({ fullName: "Ayah Alya", phone: "6281211110061", lifeStatus: "ALIVE" })
+      .values({ fullName: "Ayah Alya", phone: "081211110061", lifeStatus: "ALIVE" })
       .returning();
     const [mother] = await f.db
       .insert(s.familyMembers)
-      .values({ fullName: "Ibu Alya", phone: "6281211119999", lifeStatus: "ALIVE" })
+      .values({ fullName: "Ibu Alya", phone: "081211119999", lifeStatus: "ALIVE" })
       .returning();
     await f.db.insert(s.studentFamilyMembers).values([
       {
@@ -792,7 +810,7 @@ test("ISU-004: urutan wali tetap stabil dan nomor family_members tersinkron saat
         phone: "081574365632",
       });
       assert.equal(res.status, 200, JSON.stringify(res.body));
-      assert.equal(res.body.phone, "6281574365632");
+      assert.equal(res.body.phone, "081574365632");
 
       const state = await json(f, "state", "GET");
       assert.equal(state.status, 200);
@@ -800,7 +818,7 @@ test("ISU-004: urutan wali tetap stabil dan nomor family_members tersinkron saat
         state.body.guardians.map((g: { name: string }) => g.name),
         ["Alya Pertama", "Budi Kedua"],
       );
-      assert.equal(state.body.guardians[0].phone, "6281574365632");
+      assert.equal(state.body.guardians[0].phone, "081574365632");
 
       const [fatherAfter] = await f.db
         .select()
@@ -810,8 +828,8 @@ test("ISU-004: urutan wali tetap stabil dan nomor family_members tersinkron saat
         .select()
         .from(s.familyMembers)
         .where(eq(s.familyMembers.id, mother.id));
-      assert.equal(fatherAfter.phone, "6281574365632");
-      assert.equal(motherAfter.phone, "6281211119999");
+      assert.equal(fatherAfter.phone, "081574365632");
+      assert.equal(motherAfter.phone, "081211119999");
 
       const [guardianRow] = await f.db
         .select({ userId: s.guardians.userId })
@@ -821,7 +839,7 @@ test("ISU-004: urutan wali tetap stabil dan nomor family_members tersinkron saat
         .select({ phone: s.users.phone })
         .from(s.users)
         .where(eq(s.users.id, guardianRow.userId!));
-      assert.equal(userAfter.phone, "6281574365632");
+      assert.equal(userAfter.phone, "081574365632");
     });
 
     await t.test("urutan state.guardians tetap stabil walau nama diubah atau tanpa akses portal", async () => {
@@ -833,7 +851,7 @@ test("ISU-004: urutan wali tetap stabil dan nomor family_members tersinkron saat
       const state = await json(f, "state", "GET");
       assert.deepEqual(
         state.body.guardians.map((g: { name: string; phone: string }) => `${g.name}:${g.phone}`),
-        ["Alya Pertama:6281574365632", "Budi Kedua:6281599998888"],
+        ["Alya Pertama:081574365632", "Budi Kedua:081599998888"],
       );
     });
   } finally {

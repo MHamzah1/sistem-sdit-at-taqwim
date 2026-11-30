@@ -555,10 +555,18 @@ export async function reviewDispensation(
 }
 export function normalizePhone(value: string) {
   let phone = value.replace(/[\s()+.-]/g, "");
-  if (phone.startsWith("0")) phone = "62" + phone.slice(1);
-  if (!/^62[1-9]\d{7,12}$/.test(phone))
-    throw new HttpError(422, "Nomor WhatsApp Indonesia tidak valid");
+  if (phone.startsWith("62")) phone = "0" + phone.slice(2);
+  if (!/^0[1-9]\d{7,12}$/.test(phone))
+    throw new HttpError(
+      422,
+      "Nomor WhatsApp Indonesia tidak valid (awali dengan 0, contoh: 081234567890)",
+    );
   return phone;
+}
+
+export function toWhatsAppPhone(value: string) {
+  const local = normalizePhone(value);
+  return "62" + local.slice(1);
 }
 export async function overdue(db: Database) {
   await db

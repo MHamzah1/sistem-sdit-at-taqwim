@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { and, count, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../src/db/client";
 import * as s from "../src/db/schema";
+import { normalizePhone, toWhatsAppPhone } from "./business";
 import {
   actorFor,
   allow,
@@ -139,7 +140,7 @@ export async function buildAccessLinkResult(
     guardianId: guardian.id,
     purpose,
     link,
-    waUrl: `https://wa.me/${guardian.phone}?text=${encodeURIComponent(message)}`,
+    waUrl: `https://wa.me/${toWhatsAppPhone(guardian.phone)}?text=${encodeURIComponent(message)}`,
     expiresAt: issued.expiresAt,
   };
 }
@@ -173,10 +174,16 @@ export async function createGuardianAccess(
       .where(eq(s.guardianStudents.guardianId, guardian.id));
     if (!linked)
       throw new HttpError(422, "Hubungkan wali ke siswa terlebih dahulu");
+    const normalizedPhone = normalizePhone(guardian.phone);
     const [taken] = await tx
       .select({ id: s.users.id })
       .from(s.users)
-      .where(eq(s.users.phone, guardian.phone));
+      .where(
+        inArray(s.users.phone, [
+          normalizedPhone,
+          toWhatsAppPhone(normalizedPhone),
+        ]),
+      );
     if (taken)
       throw new HttpError(409, "Nomor WhatsApp ini sudah dipakai akun lain");
     const [role] = await tx
@@ -187,7 +194,7 @@ export async function createGuardianAccess(
       .insert(s.users)
       .values({
         name: guardian.name,
-        phone: guardian.phone,
+        phone: normalizedPhone,
         email: null,
         passwordHash: unusablePasswordHash,
         activatedAt: null,
@@ -302,7 +309,7 @@ function isSequence(value: string) {
 
 /**
  * KF-20: aturan sandi wali. Mengembalikan alasan penolakan dalam bahasa sederhana, atau null bila lolos.
- * `phone` = nomor WA pemilik (62…), `nisList` = NIS anak yang tertaut.
+ * `phone` = nomor WA pemilik (08…), `nisList` = NIS anak yang tertaut.
  */
 export function guardianPasswordProblem(
   password: string,
@@ -541,10 +548,16 @@ export async function setGuardianAccessActive(
 
 /** Perbarui users.phone akun wali; 409 bila nomor sudah dipakai akun lain. Sesi tidak dicabut. */
 export async function syncGuardianLoginPhone(tx: Transaction, userId: string, phone: string) {
+  const candidates = [phone];
+  try {
+    candidates.push(toWhatsAppPhone(phone));
+  } catch {
+    // Abaikan bila bukan format lokal standar
+  }
   const [taken] = await tx
     .select({ id: s.users.id })
     .from(s.users)
-    .where(and(eq(s.users.phone, phone), sql`${s.users.id} <> ${userId}`));
+    .where(and(inArray(s.users.phone, candidates), sql`${s.users.id} <> ${userId}`));
   if (taken)
     throw new HttpError(409, "Nomor WhatsApp ini sudah dipakai akun wali lain");
   await tx
@@ -581,6 +594,14 @@ export async function syncGuardianFamilyPhones(
     );
   if (familyLinks.length === 0) return;
 
+  const oldCandidates = new Set<string>([oldPhone]);
+  try {
+    oldCandidates.add(normalizePhone(oldPhone));
+    oldCandidates.add(toWhatsAppPhone(oldPhone));
+  } catch {
+    // Abaikan varian bila oldPhone historis tidak valid
+  }
+
   const familyIds = [...new Set(familyLinks.map((r) => r.familyMemberId))];
   await tx
     .update(s.familyMembers)
@@ -588,7 +609,7 @@ export async function syncGuardianFamilyPhones(
     .where(
       and(
         inArray(s.familyMembers.id, familyIds),
-        eq(s.familyMembers.phone, oldPhone),
+        inArray(s.familyMembers.phone, [...oldCandidates]),
       ),
     );
 }

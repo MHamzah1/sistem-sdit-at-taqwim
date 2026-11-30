@@ -11,6 +11,7 @@ import {
   MessageCircle,
 } from "lucide-react";
 import { api, ApiError } from "@/src/lib/api";
+import { whatsappUrl } from "@/src/lib/formatters";
 
 type Purpose = "ACTIVATION" | "RESET";
 type TokenStatus = "VALID" | "EXPIRED" | "USED" | "INVALID";
@@ -110,7 +111,7 @@ export default function AktivasiPage() {
 
   const isReset = purpose === "RESET";
   const waTu = schoolPhone
-    ? `https://wa.me/${schoolPhone}?text=${encodeURIComponent(
+    ? `${whatsappUrl(schoolPhone)}?text=${encodeURIComponent(
         "Assalamu'alaikum Tata Usaha SDIT AT-TAQWIM, tautan Portal Wali Murid saya tidak bisa dipakai. Mohon dikirimkan tautan baru.",
       )}`
     : "";
@@ -166,7 +167,7 @@ export default function AktivasiPage() {
             <p className="payoneer-subtitle">
               {isReset
                 ? "Masukkan NIS salah satu ananda, lalu buat kata sandi baru untuk Portal Wali Murid."
-                : "Masukkan NIS salah satu ananda, lalu buat kata sandi untuk masuk ke Portal Wali Murid dengan nomor WhatsApp Anda."}
+                : "Masukkan NIS salah satu ananda, lalu buat kata sandi untuk masuk ke Portal Wali Murid dengan nomor WhatsApp Anda (awalan 0)."}
             </p>
             {expiresAt && <p className="aktivasi-meta">Tautan berlaku sampai {formatWib(expiresAt)} WIB.</p>}
 

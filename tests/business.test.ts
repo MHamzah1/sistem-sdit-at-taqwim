@@ -9,7 +9,14 @@ import {
   monthsBetween,
   normalizePhone,
   today,
+  toWhatsAppPhone,
 } from "../server/business";
+import {
+  formatLocalPhone,
+  sanitizeLoginIdentifierInput,
+  sanitizePhoneInput,
+  whatsappUrl,
+} from "../src/lib/formatters";
 import { hashPassword, verifyPassword } from "../server/security";
 import { validateSignature } from "../server/files";
 import { handle } from "../server/app";
@@ -56,7 +63,19 @@ test("eligibility checks missing invoices, old debt, and dispensations separatel
   );
 });
 test("phone normalization, signatures, password hashing", async () => {
-  assert.equal(normalizePhone("0812 3456 7890"), "6281234567890");
+  assert.equal(normalizePhone("0812 3456 7890"), "081234567890");
+  assert.equal(normalizePhone("+62 812-3456-7890"), "081234567890");
+  assert.equal(normalizePhone("6281234567890"), "081234567890");
+  assert.equal(normalizePhone("022-4201234"), "0224201234");
+  assert.equal(toWhatsAppPhone("081234567890"), "6281234567890");
+  assert.equal(formatLocalPhone("6281574865632"), "081574865632");
+  assert.equal(sanitizePhoneInput("+62 815-7486-5632"), "081574865632");
+  assert.equal(sanitizePhoneInput("6281574865632"), "081574865632");
+  assert.equal(sanitizeLoginIdentifierInput("6281574865632"), "081574865632");
+  assert.equal(sanitizeLoginIdentifierInput("+62 815-7486-5632"), "081574865632");
+  assert.equal(sanitizeLoginIdentifierInput("62admin@test.com"), "62admin@test.com");
+  assert.equal(whatsappUrl("081234567890"), "https://wa.me/6281234567890");
+  assert.throws(() => normalizePhone("008123456789"));
   assert.throws(() => normalizePhone("javascript:alert(1)"));
   assert.equal(
     validateSignature(Buffer.from("%PDF-1.7"), "application/pdf"),
@@ -343,7 +362,7 @@ test("PostgreSQL migration and all critical API flows", async (t) => {
           cookie,
         );
         assert.equal(updatedGuardian.status, 200);
-        assert.equal((await updatedGuardian.json()).phone, "6281234567890");
+        assert.equal((await updatedGuardian.json()).phone, "081234567890");
         await post(
           "guardians",
           { name: "Wali Dengan userId", phone: "081299990001", userId: randomUUID() },
@@ -931,7 +950,7 @@ test("PostgreSQL migration and all critical API flows", async (t) => {
       assert.equal(publicSchoolRes.status, 200);
       assert.deepEqual(await publicSchoolRes.json(), {
         schoolName: "Test School",
-        phone: "6281234567890",
+        phone: "081234567890",
       });
     });
     await t.test(

@@ -36,7 +36,12 @@ import {
   AlertCircle,
 } from "lucide-react";
 import type { AppState } from "@/server/state";
-import { calculateAge, money } from "@/src/lib/formatters";
+import {
+  calculateAge,
+  formatLocalPhone,
+  money,
+  sanitizePhoneInput,
+} from "@/src/lib/formatters";
 import { Badge } from "@/src/components/Badge";
 import { Modal } from "@/src/components/Modal";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/src/components/ui/card";
@@ -331,7 +336,9 @@ export function StudentFormView({
   const [fatherIncome, setFatherIncome] = useState(
     fatherData?.monthlyIncomeRange || "RP_2_JT_SD_5_JT",
   );
-  const [fatherPhone, setFatherPhone] = useState(fatherData?.phone || "");
+  const [fatherPhone, setFatherPhone] = useState(
+    formatLocalPhone(fatherData?.phone),
+  );
   const [fatherEmail, setFatherEmail] = useState(fatherData?.email || "");
 
   // Ibu state
@@ -358,7 +365,9 @@ export function StudentFormView({
   const [motherIncome, setMotherIncome] = useState(
     motherData?.monthlyIncomeRange || "TIDAK_BERPENGHASILAN",
   );
-  const [motherPhone, setMotherPhone] = useState(motherData?.phone || "");
+  const [motherPhone, setMotherPhone] = useState(
+    formatLocalPhone(motherData?.phone),
+  );
   const [motherEmail, setMotherEmail] = useState(motherData?.email || "");
 
   // --- Section 06: Wali & Kontak Darurat ---
@@ -394,7 +403,7 @@ export function StudentFormView({
         : emergencyRel?.relationshipType || "AYAH_KANDUNG",
   );
   const [emergencyPhone, setEmergencyPhone] = useState(
-    emergencyRel?.member?.phone || "",
+    formatLocalPhone(emergencyRel?.member?.phone),
   );
 
   // --- Section 07: Kesehatan ---
@@ -1801,9 +1810,10 @@ export function StudentFormView({
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <FormField label="Nomor HP / WhatsApp Ayah">
                         <Input
-                          type="text"
+                          type="tel"
+                          inputMode="tel"
                           value={fatherPhone}
-                          onChange={(e) => setFatherPhone(e.target.value)}
+                          onChange={(e) => setFatherPhone(sanitizePhoneInput(e.target.value))}
                           placeholder="0812xxxxxxxx"
                         />
                       </FormField>
@@ -1923,9 +1933,10 @@ export function StudentFormView({
                       </FormField>
                       <FormField label="Nomor HP / WhatsApp Ibu">
                         <Input
-                          type="text"
+                          type="tel"
+                          inputMode="tel"
                           value={motherPhone}
-                          onChange={(e) => setMotherPhone(e.target.value)}
+                          onChange={(e) => setMotherPhone(sanitizePhoneInput(e.target.value))}
                           placeholder="0812xxxxxxxx"
                         />
                       </FormField>
@@ -2055,9 +2066,10 @@ export function StudentFormView({
 
                     <FormField label="Nomor Telepon / WhatsApp Darurat" required>
                       <Input
-                        type="text"
+                        type="tel"
+                        inputMode="tel"
                         value={emergencyPhone}
-                        onChange={(e) => setEmergencyPhone(e.target.value)}
+                        onChange={(e) => setEmergencyPhone(sanitizePhoneInput(e.target.value))}
                         placeholder="0812xxxxxxxx"
                         required
                       />
