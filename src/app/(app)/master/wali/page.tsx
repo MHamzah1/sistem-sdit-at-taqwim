@@ -34,7 +34,7 @@ function formatWib(value: string | Date) {
 }
 
 export default function MasterWaliPage() {
-  const { state, loading, busy, run, save, can, studentName } = useApp();
+  const { state, loading, busy, run, save, refresh, setToast, can, studentName } = useApp();
 
   const [search, setSearch] = useState("");
   const [formConfig, setFormConfig] = useState<FormSpec | null>(null);
@@ -95,9 +95,15 @@ export default function MasterWaliPage() {
         name: g.name,
         phone: g.phone,
       },
+      note: "Nomor WhatsApp otomatis disimpan dalam format internasional 62… dan ikut memperbarui nomor login portal serta kontak keluarga yang sesuai.",
       submit: async (values) => {
-        await save("guardians", { name: values.name, phone: values.phone }, g.id);
+        const updated = await api<Guardian>(`guardians/${g.id}`, "PATCH", {
+          name: values.name,
+          phone: values.phone,
+        });
         setFormConfig(null);
+        await refresh();
+        setToast(`Data ${updated.name} diperbarui (${updated.phone})`);
       },
     });
   };

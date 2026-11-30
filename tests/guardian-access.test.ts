@@ -750,3 +750,93 @@ test("TGS-027: akun staf terpisah dan aturan ganti sandi per peran", async (t) =
     await f.pg.close();
   }
 });
+
+test("ISU-004: urutan wali tetap stabil dan nomor family_members tersinkron saat diubah", async (t) => {
+  const f = await fixture();
+  try {
+    const students = await seedSchool(f, 1);
+    const gA = await createGuardian(f, "Alya Pertama", "081211110061", [students[0].id]);
+    const gB = await createGuardian(f, "Budi Kedua", "081211110062", []);
+    await json(f, `guardians/${gA.id}/access`, "POST", {});
+
+    const [father] = await f.db
+      .insert(s.familyMembers)
+      .values({ fullName: "Ayah Alya", phone: "6281211110061", lifeStatus: "ALIVE" })
+      .returning();
+    const [mother] = await f.db
+      .insert(s.familyMembers)
+      .values({ fullName: "Ibu Alya", phone: "6281211119999", lifeStatus: "ALIVE" })
+      .returning();
+    await f.db.insert(s.studentFamilyMembers).values([
+      {
+        studentId: students[0].id,
+        familyMemberId: father.id,
+        relationshipType: "FATHER",
+        isPrimaryContact: true,
+        isPaymentResponsible: true,
+        isEmergencyContact: true,
+      },
+      {
+        studentId: students[0].id,
+        familyMemberId: mother.id,
+        relationshipType: "MOTHER",
+        isPrimaryContact: false,
+        isPaymentResponsible: false,
+        isEmergencyContact: false,
+      },
+    ]);
+
+    await t.test("PATCH nomor wali menjaga urutan state.guardians dan menyinkronkan family_members yang cocok", async () => {
+      const res = await json(f, `guardians/${gA.id}`, "PATCH", {
+        name: gA.name,
+        phone: "081574365632",
+      });
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+      assert.equal(res.body.phone, "6281574365632");
+
+      const state = await json(f, "state", "GET");
+      assert.equal(state.status, 200);
+      assert.deepEqual(
+        state.body.guardians.map((g: { name: string }) => g.name),
+        ["Alya Pertama", "Budi Kedua"],
+      );
+      assert.equal(state.body.guardians[0].phone, "6281574365632");
+
+      const [fatherAfter] = await f.db
+        .select()
+        .from(s.familyMembers)
+        .where(eq(s.familyMembers.id, father.id));
+      const [motherAfter] = await f.db
+        .select()
+        .from(s.familyMembers)
+        .where(eq(s.familyMembers.id, mother.id));
+      assert.equal(fatherAfter.phone, "6281574365632");
+      assert.equal(motherAfter.phone, "6281211119999");
+
+      const [guardianRow] = await f.db
+        .select({ userId: s.guardians.userId })
+        .from(s.guardians)
+        .where(eq(s.guardians.id, gA.id));
+      const [userAfter] = await f.db
+        .select({ phone: s.users.phone })
+        .from(s.users)
+        .where(eq(s.users.id, guardianRow.userId!));
+      assert.equal(userAfter.phone, "6281574365632");
+    });
+
+    await t.test("urutan state.guardians tetap stabil walau nama diubah atau tanpa akses portal", async () => {
+      const resB = await json(f, `guardians/${gB.id}`, "PATCH", {
+        name: gB.name,
+        phone: "081599998888",
+      });
+      assert.equal(resB.status, 200);
+      const state = await json(f, "state", "GET");
+      assert.deepEqual(
+        state.body.guardians.map((g: { name: string; phone: string }) => `${g.name}:${g.phone}`),
+        ["Alya Pertama:6281574365632", "Budi Kedua:6281599998888"],
+      );
+    });
+  } finally {
+    await f.pg.close();
+  }
+});

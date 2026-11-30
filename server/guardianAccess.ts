@@ -554,6 +554,46 @@ export async function syncGuardianLoginPhone(tx: Transaction, userId: string, ph
 }
 
 /**
+ * Sinkronkan nomor telepon pada record family_members milik siswa tertaut wali,
+ * hanya jika nomor lamanya sama persis dengan nomor wali sebelum diubah.
+ */
+export async function syncGuardianFamilyPhones(
+  tx: Transaction,
+  guardianId: string,
+  oldPhone: string,
+  newPhone: string,
+) {
+  if (!oldPhone || oldPhone === newPhone) return;
+  const linkedStudents = await tx
+    .select({ studentId: s.guardianStudents.studentId })
+    .from(s.guardianStudents)
+    .where(eq(s.guardianStudents.guardianId, guardianId));
+  if (linkedStudents.length === 0) return;
+
+  const familyLinks = await tx
+    .select({ familyMemberId: s.studentFamilyMembers.familyMemberId })
+    .from(s.studentFamilyMembers)
+    .where(
+      inArray(
+        s.studentFamilyMembers.studentId,
+        linkedStudents.map((r) => r.studentId),
+      ),
+    );
+  if (familyLinks.length === 0) return;
+
+  const familyIds = [...new Set(familyLinks.map((r) => r.familyMemberId))];
+  await tx
+    .update(s.familyMembers)
+    .set({ phone: newPhone, updatedAt: new Date() })
+    .where(
+      and(
+        inArray(s.familyMembers.id, familyIds),
+        eq(s.familyMembers.phone, oldPhone),
+      ),
+    );
+}
+
+/**
  * Ubah nomor wali (guardians.phone) beserta nomor login akunnya dalam transaksi pemanggil.
  * `phone` wajib sudah dinormalkan (normalizePhone) oleh pemanggil.
  */
@@ -575,6 +615,7 @@ export async function changeGuardianPhone(
   );
   if (guardian.phone === phone) return guardian;
   if (guardian.userId) await syncGuardianLoginPhone(tx, guardian.userId, phone);
+  await syncGuardianFamilyPhones(tx, guardian.id, guardian.phone, phone);
   const [updated] = await tx
     .update(s.guardians)
     .set({ phone, updatedAt: new Date() })

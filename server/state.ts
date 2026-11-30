@@ -134,7 +134,8 @@ export async function readState(db: Database, actor: Actor) {
   const guardians = await db
     .select()
     .from(s.guardians)
-    .where(guardianOnly ? eq(s.guardians.userId, actor.id) : undefined);
+    .where(guardianOnly ? eq(s.guardians.userId, actor.id) : undefined)
+    .orderBy(s.guardians.name, s.guardians.id);
   const guardianStudents = await db
     .select()
     .from(s.guardianStudents)
@@ -185,6 +186,7 @@ export async function readState(db: Database, actor: Actor) {
           active: s.users.active,
         })
         .from(s.users)
+        .orderBy(s.users.name, s.users.id)
     : [];
   const proofs = payments.length
     ? await db

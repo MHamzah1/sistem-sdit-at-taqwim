@@ -11,7 +11,7 @@ import {
   type Context,
 } from "./security";
 import { date, month, normalizePhone, uuid } from "./business";
-import { syncGuardianLoginPhone } from "./guardianAccess";
+import { syncGuardianFamilyPhones, syncGuardianLoginPhone } from "./guardianAccess";
 const name = z.string().trim().min(1).max(200);
 const amount = z.number().int().positive().max(100000000);
 const definitions = {
@@ -251,9 +251,13 @@ export async function mutateResource(
       return { deleted: true };
     }
     await validateRelations(tx, resource, data, old);
-    // Nomor wali = nomor login akun portalnya: ikut diperbarui dalam transaksi yang sama (KF-18).
-    if (resource === "guardians" && old?.user_id && data.phone !== old.phone)
-      await syncGuardianLoginPhone(tx, String(old.user_id), String(data.phone));
+    // Nomor wali = nomor login akun portal & kontak keluarga yang sama: diperbarui dalam transaksi yang sama (KF-18, ISU-004).
+    if (resource === "guardians" && old && data.phone !== old.phone) {
+      if (old.user_id)
+        await syncGuardianLoginPhone(tx, String(old.user_id), String(data.phone));
+      if (id)
+        await syncGuardianFamilyPhones(tx, id, String(old.phone), String(data.phone));
+    }
     const entries = Object.entries(data);
     const result = id
       ? await tx.execute(
