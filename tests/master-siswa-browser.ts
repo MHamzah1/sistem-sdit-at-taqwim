@@ -105,16 +105,19 @@ async function goToStudentDetail(page: Page, studentId: string) {
     }
   })();
   if (
-    currPath === `/master/siswa/${studentId}` &&
-    (await page.locator("h1", { hasText: "Detail Siswa" }).isVisible().catch(() => false))
+    currPath !== `/master/siswa/${studentId}` ||
+    !(await page.locator("h1", { hasText: "Detail Siswa" }).isVisible().catch(() => false))
   ) {
-    return;
+    await goToMasterSiswa(page);
+    const fatihRow = page.locator(".st-table tbody tr", { hasText: "202601001" }).first();
+    await fatihRow.locator(".st-btn-action.detail").click();
+    await page.waitForURL(`**/master/siswa/${studentId}`, { timeout: 30000 });
+    await page.locator("h1", { hasText: "Detail Siswa" }).waitFor({
+      state: "visible",
+      timeout: 30000,
+    });
   }
-  await goToMasterSiswa(page);
-  const fatihRow = page.locator(".st-table tbody tr", { hasText: "202601001" }).first();
-  await fatihRow.locator(".st-btn-action.detail").click();
-  await page.waitForURL(`**/master/siswa/${studentId}`, { timeout: 30000 });
-  await page.locator("h1", { hasText: "Detail Siswa" }).waitFor({
+  await page.getByText("Tingkat Kelengkapan Berkas & Biodata Siswa").waitFor({
     state: "visible",
     timeout: 30000,
   });
@@ -731,8 +734,15 @@ async function main() {
           // Seksi 09 Karakteristik -> Seksi 10 Dokumen
           await page.locator('button:has-text("Selanjutnya")').click();
           await page.locator("h2", { hasText: "09. Karakteristik" }).waitFor({ state: "visible" });
+          await page.waitForTimeout(150);
+          await page.locator('button:has-text("Selanjutnya")').scrollIntoViewIfNeeded();
           await page.locator('button:has-text("Selanjutnya")').click();
-          await page.locator("h2", { hasText: "10. Dokumen Persyaratan" }).waitFor({ state: "visible" });
+          await page.locator("h2", { hasText: "10. Dokumen Persyaratan" }).waitFor({ state: "visible", timeout: 15000 }).catch(async (err) => {
+            const shotDbg = path.join(SCREENSHOTS_DIR, "TC-08-create-student-10-sections.png");
+            await page.screenshot({ path: shotDbg, fullPage: false }).catch(() => {});
+            const h2Text = await page.locator("h2").allInnerTexts().catch(() => []);
+            throw new Error(`${err.message} | URL=${page.url()} | H2=${JSON.stringify(h2Text)}`);
+          });
 
           const shot = path.join(SCREENSHOTS_DIR, "TC-08-create-student-10-sections.png");
           await page.screenshot({ path: shot, fullPage: false });
@@ -1230,16 +1240,20 @@ async function main() {
 
         const nisnInput = page.locator('input[placeholder="10 digit angka jika sudah ada"]');
         const nikInput = page.locator('input[placeholder="16 digit angka sesuai KK/KIA"]');
-        await nisnInput.fill("abc1234567890999");
-        await nikInput.fill("xyz320101010101000188");
+        await nisnInput.click();
+        await nisnInput.fill("");
+        await nisnInput.pressSequentially("abc1234567890999");
+        await nikInput.click();
+        await nikInput.fill("");
+        await nikInput.pressSequentially("xyz320101010101000188");
 
         const nisnVal = await nisnInput.inputValue();
         const nikVal = await nikInput.inputValue();
+        const shot = path.join(SCREENSHOTS_DIR, "TC-14-form-validation-sanitization.png");
+        await page.screenshot({ path: shot, fullPage: false });
         assert(nisnVal === "1234567890", `Sanitasi NISN gagal: "${nisnVal}"`);
         assert(nikVal === "3201010101010001", `Sanitasi NIK gagal: "${nikVal}"`);
 
-        const shot = path.join(SCREENSHOTS_DIR, "TC-14-form-validation-sanitization.png");
-        await page.screenshot({ path: shot, fullPage: false });
         return {
           actual: `Alert nama & NIS wajib tampil; NISN tersanitasi "${nisnVal}" (10 digit) & NIK "${nikVal}" (16 digit)`,
           evidence: ["screenshots/UJI-002-master-siswa/TC-14-form-validation-sanitization.png"],

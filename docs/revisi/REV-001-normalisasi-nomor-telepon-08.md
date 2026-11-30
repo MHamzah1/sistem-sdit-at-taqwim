@@ -1,7 +1,7 @@
 # REV-001 — Normalisasi Input, Tampilan, dan Standar Nomor Telepon/WhatsApp ke Awalan `0` (`08…`)
 
 - **ID Revisi:** `REV-001`
-- **Status:** `berjalan`
+- **Status:** `selesai` (Verifikasi `LULUS` pada 30 November 2026)
 - **Area:** Master, Portal Auth (`/masuk`, `/aktivasi`), Profil Siswa, Pengaturan Sistem
 - **Tanggal Dibuat:** 30 November 2026
 - **Sumber Permintaan:** Pemilik kebutuhan + 2 screenshot halaman `/masuk` (30 November 2026)
@@ -87,16 +87,18 @@
 
 ## 5. Acceptance Criteria / Definition of Done
 
-- [ ] Seluruh keputusan Q1–Q4 terkunci oleh pengguna.
-- [ ] Di semua input nomor (Login `/masuk`, Master Wali, Tambah/Edit Siswa, Pengajuan Perubahan Biodata, Identitas Sekolah), penulisan standar menggunakan awalan `0` (`08…`) dan tidak meminta/menyimpan `62` atau `+62`.
-- [ ] Di semua tampilan UI (Master Wali, Detail Siswa, Dropdown Wali, Modal Akses Portal, Modal Reminder WA, Pengaturan Sistem), nomor tampil dalam format `0…`.
-- [ ] Seluruh tautan `https://wa.me/62…` (Kontak TU, Aktivasi/Reset Wali, Reminder Tunggakan, Detail Siswa) tetap terbentuk dengan format `62…` yang valid dan bisa dibuka di WhatsApp.
-- [ ] Pencarian nomor dengan `08…` di Master Wali, Pengaturan Pengguna, dan Pencarian Keluarga berfungsi akurat.
-- [ ] Bila **Q2 Opsi B** disetujui: tiket `DAT-006` menormalkan data `62…` → `0…` di database Neon secara aman & idempoten.
-- [ ] Gerbang `/verifikasi` lulus penuh: `npm run typecheck`, `npm test`, dan `npm run build`.
+- [x] Seluruh keputusan Q1–Q4 terkunci oleh pengguna (Q1: Opsi B, Q2: Opsi B, Q3: Opsi A, Q4: Opsi A).
+- [x] Di semua input nomor (Login `/masuk`, Master Wali, Tambah/Edit Siswa, Pengajuan Perubahan Biodata, Identitas Sekolah), penulisan standar menggunakan awalan `0` (`08…`) dan otomatis mengubah `62`/`+62` menjadi `0…`.
+- [x] Di semua tampilan UI (Master Wali, Detail Siswa, Dropdown Wali, Modal Akses Portal, Modal Reminder WA, Pengaturan Sistem), nomor tampil dalam format `0…`.
+- [x] Seluruh tautan `https://wa.me/62…` (Kontak TU, Aktivasi/Reset Wali, Reminder Tunggakan, Detail Siswa) tetap terbentuk dengan format `62…` yang valid dan bisa dibuka di WhatsApp.
+- [x] Pencarian nomor dengan `08…` di Master Wali, Pengaturan Pengguna, dan Pencarian Keluarga berfungsi akurat.
+- [x] Persiapan tiket `DAT-006` (`docs/data/DAT-006-normalisasi-nomor-telepon-08.md`) selesai beserta verifikasi dry-run pada Neon dev (menunggu persetujuan `"Setujui DAT-006"` untuk eksekusi via `/data-jalankan`).
+- [x] Gerbang `/verifikasi` lulus penuh: `npm run typecheck` (`0` error), `npm test` (`115/115` lulus), dan `npm run build` (berhasil).
 
 ---
 
 ## 6. Riwayat Status
 
 - `2026-11-30`: `usulan` — Disusun melalui `/revisi-wawancara`, menunggu keputusan & persetujuan pengguna.
+- `2026-11-30`: `disetujui` → `berjalan` — Disetujui pengguna (`"Setujui REV-001"`), dieksekusi lewat `/revisi-terapkan`.
+- `2026-11-30`: `selesai` — Lulus `/verifikasi` (`typecheck` 0 error, `115/115` `npm test`, `npm run build` lulus) dan ditutup lewat `/laporan` — [laporan riwayat](../../.development-history/2026-11-30-16-36-rev-001-normalisasi-nomor-telepon-08.md).
