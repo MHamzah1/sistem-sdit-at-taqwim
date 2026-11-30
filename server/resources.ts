@@ -11,6 +11,7 @@ import {
   type Context,
 } from "./security";
 import { date, month, normalizePhone, uuid } from "./business";
+import { syncGuardianLoginPhone } from "./guardianAccess";
 const name = z.string().trim().min(1).max(200);
 const amount = z.number().int().positive().max(100000000);
 const definitions = {
@@ -80,7 +81,7 @@ const definitions = {
       .object({
         name,
         phone: z.string().transform(normalizePhone),
-        userId: uuid.nullable().optional(),
+        // userId tidak diterima: akun wali hanya ditautkan lewat "Buat Akses Portal" (KF-17).
       })
       .strict(),
   },
@@ -151,15 +152,6 @@ async function validateRelations(
         409,
         "Tanggal tahun ajaran yang sudah ditagihkan tidak dapat diubah",
       );
-  }
-  if (resource === "guardians" && data.userId) {
-    const roles = await tx
-      .select({ code: s.roles.code })
-      .from(s.userRoles)
-      .innerJoin(s.roles, eq(s.roles.id, s.userRoles.roleId))
-      .where(eq(s.userRoles.userId, String(data.userId)));
-    if (!roles.some((r) => r.code === "WALI_MURID"))
-      throw new HttpError(422, "Akun harus memiliki role WALI_MURID");
   }
   if (resource === "students") {
     requireValue(
@@ -249,11 +241,19 @@ export async function mutateResource(
         )
       : undefined;
     if (method === "DELETE") {
+      if (resource === "guardians" && old?.user_id)
+        throw new HttpError(
+          409,
+          "Wali memiliki akun portal; nonaktifkan aksesnya, jangan dihapus",
+        );
       await tx.execute(sql`delete from ${table} where id = ${id}`);
       await audit(tx, ctx, "DELETE", definition.table, id, old);
       return { deleted: true };
     }
     await validateRelations(tx, resource, data, old);
+    // Nomor wali = nomor login akun portalnya: ikut diperbarui dalam transaksi yang sama (KF-18).
+    if (resource === "guardians" && old?.user_id && data.phone !== old.phone)
+      await syncGuardianLoginPhone(tx, String(old.user_id), String(data.phone));
     const entries = Object.entries(data);
     const result = id
       ? await tx.execute(
@@ -293,12 +293,8 @@ export async function createUser(db: Database, ctx: Context, input: unknown) {
       name,
       email: z.email().toLowerCase(),
       password: z.string().min(12).max(128),
-      role: z.enum([
-        "SUPER_ADMIN",
-        "TU_KEUANGAN",
-        "KEPALA_SEKOLAH",
-        "WALI_MURID",
-      ]),
+      // Hanya akun staf. Akun wali lahir dari "Buat Akses Portal" di Master Wali (KF-21).
+      role: z.enum(["SUPER_ADMIN", "TU_KEUANGAN", "KEPALA_SEKOLAH"]),
     })
     .strict()
     .parse(input);

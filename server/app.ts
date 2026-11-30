@@ -13,6 +13,7 @@ import {
   HttpError,
   isGuardian,
   isSchemaNotReady,
+  limitAttempts,
   limitLogin,
   ownStudent,
   requireValue,
@@ -40,6 +41,14 @@ import {
   type ReminderTemplateKey,
 } from "../src/data";
 import { createUser, isResource, mutateResource } from "./resources";
+import {
+  consumeAccessToken,
+  createGuardianAccess,
+  getTokenStatus,
+  guardianPasswordProblem,
+  issueAccessLink,
+  setGuardianAccessActive,
+} from "./guardianAccess";
 import { detectStudentSchemaMode, readState, STUDENT_BASE_COLUMNS } from "./state";
 import {
   downloadProof,
@@ -75,6 +84,25 @@ const json = (value: unknown, status = 200, headers?: HeadersInit) =>
     status,
     headers: { "Cache-Control": "no-store", ...headers },
   });
+const LOGIN_FAILED_MESSAGE = "Email/nomor WhatsApp atau kata sandi salah";
+// Origin publik untuk tautan aktivasi: APP_ORIGIN (production) atau origin request.
+const appOrigin = (request: Request) =>
+  process.env.APP_ORIGIN || new URL(request.url).origin;
+// "@" → email (staf); selain itu → nomor WhatsApp wali yang dinormalkan ke 62….
+// Format yang tidak valid menghasilkan null, lalu diperlakukan sama dengan akun tidak ditemukan.
+function loginIdentity(
+  identifier: string,
+): { kind: "email" | "phone"; value: string } | null {
+  if (identifier.includes("@")) {
+    const email = z.email().safeParse(identifier.toLowerCase());
+    return email.success ? { kind: "email", value: email.data } : null;
+  }
+  try {
+    return { kind: "phone", value: normalizePhone(identifier) };
+  } catch {
+    return null;
+  }
+}
 async function payload(request: Request) {
   if (!request.headers.get("content-type")?.includes("application/json"))
     throw new HttpError(400, "Content-Type harus application/json");
@@ -131,7 +159,7 @@ export async function handle(
     if (path === "auth/login" && method === "POST") {
       const data = z
         .object({
-          email: z.email().toLowerCase(),
+          identifier: z.string().trim().min(1).max(254),
           password: z.string().min(1).max(128),
           rememberMe: z.boolean().optional().default(false),
         })
@@ -139,19 +167,35 @@ export async function handle(
         .parse(await payload(request));
       const ip =
         request.headers.get("x-vercel-forwarded-for")?.split(",")[0] || "local";
-      await limitLogin(db, data.email, ip);
-      const user = (
-        await db.select().from(s.users).where(eq(s.users.email, data.email))
-      )[0];
-      // Same expensive KDF even when the email does not exist.
+      const identity = loginIdentity(data.identifier);
+      await limitLogin(
+        db,
+        identity
+          ? `${identity.kind}:${identity.value}`
+          : `invalid:${data.identifier.toLowerCase()}`,
+        ip,
+      );
+      const user = identity
+        ? (
+            await db
+              .select()
+              .from(s.users)
+              .where(
+                identity.kind === "email"
+                  ? eq(s.users.email, identity.value)
+                  : eq(s.users.phone, identity.value),
+              )
+          )[0]
+        : undefined;
+      // Same expensive KDF even when the identity is malformed or unknown.
       const dummy =
         "scrypt:00000000000000000000000000000000:" + "00".repeat(64);
       const valid = await verifyPassword(
         data.password,
         user?.passwordHash || dummy,
       );
-      if (!user?.active || !valid)
-        throw new HttpError(401, "Email atau password salah");
+      if (!user?.active || !user.activatedAt || !valid)
+        throw new HttpError(401, LOGIN_FAILED_MESSAGE);
       const actor = await actorFor(db, user.id);
       const token = randomBytes(32).toString("hex");
       const ttlSeconds = data.rememberMe ? 7 * 24 * 3600 : 8 * 3600;
@@ -179,6 +223,36 @@ export async function handle(
         "Set-Cookie": sessionCookie(token, ttlSeconds),
       });
     }
+    // Aktivasi / atur ulang sandi wali (publik, tetap lewat CSRF; dibatasi per IP).
+    if (
+      (path === "auth/activation/status" || path === "auth/activation") &&
+      method === "POST"
+    ) {
+      const ip =
+        request.headers.get("x-vercel-forwarded-for")?.split(",")[0] || "local";
+      await limitAttempts(db, [`activation-ip:${ip}`]);
+      if (path === "auth/activation/status") {
+        const data = z
+          .object({ token: z.string().max(200) })
+          .strict()
+          .parse(await payload(request));
+        return json(await getTokenStatus(db, data.token));
+      }
+      const data = z
+        .object({
+          token: z.string().max(200),
+          nis: z.string().trim().min(1).max(50),
+          password: z.string().max(200),
+        })
+        .strict()
+        .parse(await payload(request));
+      return json(
+        await consumeAccessToken(db, data, {
+          ip,
+          userAgent: request.headers.get("user-agent") || undefined,
+        }),
+      );
+    }
     const actor = await authenticate(db, request);
     const ctx: Context = {
       actor,
@@ -203,7 +277,7 @@ export async function handle(
       const data = z
         .object({
           currentPassword: z.string().max(128),
-          newPassword: z.string().min(12).max(128),
+          newPassword: z.string().max(128),
         })
         .strict()
         .parse(await payload(request));
@@ -212,6 +286,22 @@ export async function handle(
       );
       if (!(await verifyPassword(data.currentPassword, user.passwordHash)))
         throw new HttpError(401, "Password saat ini salah");
+      // KF-8: wali memakai aturan sandi wali (min 8 + larangan sandi lemah); staf tetap min 12.
+      if (isGuardian(actor)) {
+        const linked = await db
+          .select({ nis: s.students.nis })
+          .from(s.guardians)
+          .innerJoin(s.guardianStudents, eq(s.guardianStudents.guardianId, s.guardians.id))
+          .innerJoin(s.students, eq(s.students.id, s.guardianStudents.studentId))
+          .where(eq(s.guardians.userId, actor.id));
+        const problem = guardianPasswordProblem(data.newPassword, {
+          phone: user.phone,
+          nisList: linked.map((r) => r.nis),
+        });
+        if (problem) throw new HttpError(422, problem, "WEAK_PASSWORD");
+      } else if (data.newPassword.length < 12) {
+        throw new HttpError(422, "Kata sandi staf minimal 12 karakter.", "WEAK_PASSWORD");
+      }
       const passwordHash = await hashPassword(data.newPassword);
       await db.transaction(async (tx) => {
         await tx
@@ -390,6 +480,29 @@ export async function handle(
         .strict()
         .parse(await payload(request));
       return json(await reviewProfileChange(db, ctx, rId, body.approved, body.rejectionReason));
+    }
+
+    // Akses portal wali (login-wali-murid): harus sebelum dispatcher resource generik.
+    const accessMatch = path.match(/^guardians\/([^/]+)\/access(\/link)?$/);
+    if (accessMatch) {
+      const guardianId = uuid.parse(accessMatch[1]);
+      if (!accessMatch[2] && method === "POST")
+        return json(
+          await createGuardianAccess(db, ctx, guardianId, appOrigin(request)),
+          201,
+        );
+      if (accessMatch[2] && method === "POST")
+        return json(
+          await issueAccessLink(db, ctx, guardianId, appOrigin(request)),
+          201,
+        );
+      if (!accessMatch[2] && method === "PATCH") {
+        const data = z
+          .object({ active: z.boolean() })
+          .strict()
+          .parse(await payload(request));
+        return json(await setGuardianAccessActive(db, ctx, guardianId, data.active));
+      }
     }
 
     const resourcePath = path.startsWith("spp/config")

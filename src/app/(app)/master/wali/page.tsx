@@ -10,15 +10,28 @@ import {
   Trash2,
   Unlink,
   Search,
+  KeyRound,
+  Send,
+  UserX,
+  UserCheck,
 } from "lucide-react";
 import { useApp } from "@/src/lib/context/AppContext";
-import { Panel } from "@/src/components/Panel";
 import { Modal } from "@/src/components/Modal";
-import { DataForm, type Field, type Values, type FormSpec } from "@/src/components/DataForm";
+import { Badge } from "@/src/components/Badge";
+import { DataForm, type Field, type FormSpec } from "@/src/components/DataForm";
+import { GuardianAccessModal, type GuardianAccessLink } from "@/src/components/modals";
 import { api } from "@/src/lib/api";
 import type { AppState } from "@/server/state";
 
 type Guardian = AppState["guardians"][number];
+
+function formatWib(value: string | Date) {
+  return new Date(value).toLocaleString("id-ID", {
+    timeZone: "Asia/Jakarta",
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+}
 
 export default function MasterWaliPage() {
   const { state, loading, busy, run, save, can, studentName } = useApp();
@@ -26,6 +39,14 @@ export default function MasterWaliPage() {
   const [search, setSearch] = useState("");
   const [formConfig, setFormConfig] = useState<FormSpec | null>(null);
   const [guardianToDelete, setGuardianToDelete] = useState<Guardian | null>(null);
+  const [accessLink, setAccessLink] = useState<{
+    guardian: Guardian;
+    result: GuardianAccessLink;
+  } | null>(null);
+  const [confirmAccess, setConfirmAccess] = useState<{
+    guardian: Guardian;
+    kind: "reset" | "disable";
+  } | null>(null);
 
   if (loading || !state) {
     return (
@@ -40,7 +61,6 @@ export default function MasterWaliPage() {
 
   const guardians = state.guardians;
   const guardianStudents = state.guardianStudents;
-  const users = state.users;
 
   const filteredGuardians = guardians.filter((g) => {
     if (!search.trim()) return true;
@@ -53,27 +73,15 @@ export default function MasterWaliPage() {
   const guardianFields: Field[] = [
     { key: "name", label: "Nama Lengkap Wali Murid" },
     { key: "phone", label: "Nomor WhatsApp (contoh: 08123456789)" },
-    ...(can("users")
-      ? [
-          {
-            key: "userId",
-            label: "Tautkan Akun Login (Opsional)",
-            options: users.map((u) => ({ value: u.id, label: `${u.name} (${u.email})` })),
-            required: false,
-          },
-        ]
-      : []),
   ];
 
   const handleAddGuardian = () => {
     setFormConfig({
       title: "Tambah Wali Murid",
       fields: guardianFields,
+      note: "Akses Portal Wali dibuat terpisah lewat tombol \"Buat Akses Portal\" setelah wali dihubungkan ke siswa.",
       submit: async (values) => {
-        await save("guardians", {
-          ...values,
-          ...(can("users") ? { userId: values.userId || null } : {}),
-        });
+        await save("guardians", { name: values.name, phone: values.phone });
         setFormConfig(null);
       },
     });
@@ -86,20 +94,56 @@ export default function MasterWaliPage() {
       initial: {
         name: g.name,
         phone: g.phone,
-        userId: g.userId || "",
       },
       submit: async (values) => {
-        await save(
-          "guardians",
-          {
-            ...values,
-            ...(can("users") ? { userId: values.userId || null } : {}),
-          },
-          g.id,
-        );
+        await save("guardians", { name: values.name, phone: values.phone }, g.id);
         setFormConfig(null);
       },
     });
+  };
+
+  const handleCreateAccess = async (g: Guardian) => {
+    let result: GuardianAccessLink | null = null;
+    try {
+      await run(async () => {
+        result = await api<GuardianAccessLink>(`guardians/${g.id}/access`, "POST", {});
+      }, `Akses portal untuk ${g.name} dibuat`);
+    } catch {
+      // Pesan error ditampilkan oleh AppContext
+    }
+    if (result) setAccessLink({ guardian: g, result });
+  };
+
+  // Kirim ulang (belum aktivasi) atau atur ulang sandi (sudah aktif): server memilih tujuannya.
+  const handleIssueLink = async (g: Guardian) => {
+    let result: GuardianAccessLink | null = null;
+    try {
+      await run(async () => {
+        result = await api<GuardianAccessLink>(`guardians/${g.id}/access/link`, "POST", {});
+      }, `Tautan baru untuk ${g.name} dibuat`);
+    } catch {
+      // Pesan error ditampilkan oleh AppContext
+    }
+    if (result) setAccessLink({ guardian: g, result });
+  };
+
+  const handleSetActive = async (g: Guardian, active: boolean) => {
+    try {
+      await run(
+        () => api(`guardians/${g.id}/access`, "PATCH", { active }),
+        active ? `Akses portal ${g.name} diaktifkan kembali` : `Akses portal ${g.name} dinonaktifkan`,
+      );
+    } catch {
+      // Pesan error ditampilkan oleh AppContext
+    }
+  };
+
+  const handleConfirmAccess = async () => {
+    if (!confirmAccess) return;
+    const { guardian, kind } = confirmAccess;
+    setConfirmAccess(null);
+    if (kind === "reset") await handleIssueLink(guardian);
+    else await handleSetActive(guardian, false);
   };
 
   const handleConnect = () => {
@@ -247,7 +291,7 @@ export default function MasterWaliPage() {
                   <th style={{ width: 50 }}>No</th>
                   <th>Nama Wali Murid</th>
                   <th>Nomor WhatsApp</th>
-                  <th>Akun Login</th>
+                  <th>Akses Portal</th>
                   <th>Siswa Terhubung</th>
                   {can("master") && (
                     <th style={{ textAlign: "right", minWidth: 140 }}>Aksi</th>
@@ -259,7 +303,7 @@ export default function MasterWaliPage() {
                   const linkedStudents = guardianStudents.filter(
                     (l) => l.guardianId === g.id,
                   );
-                  const linkedUser = users.find((u) => u.id === g.userId);
+                  const access = g.access;
 
                   return (
                     <tr key={g.id} className="st-table-row">
@@ -276,14 +320,23 @@ export default function MasterWaliPage() {
                         </div>
                       </td>
                       <td>
-                        {linkedUser ? (
-                          <span className="st-badge-gender male">
-                            {linkedUser.email}
-                          </span>
+                        {access ? (
+                          <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-start" }}>
+                            <Badge status={access.status} />
+                            {access.linkExpiresAt && (
+                              <span style={{ color: "#64748b", fontSize: 11 }}>
+                                Tautan {access.linkPurpose === "RESET" ? "atur ulang" : "aktivasi"} berlaku s/d{" "}
+                                {formatWib(access.linkExpiresAt)} WIB
+                              </span>
+                            )}
+                            {access.status === "ACCESS_PENDING" && !access.linkExpiresAt && (
+                              <span style={{ color: "#b45309", fontSize: 11 }}>
+                                Tautan kedaluwarsa — kirim ulang
+                              </span>
+                            )}
+                          </div>
                         ) : (
-                          <span style={{ color: "#94a3b8", fontSize: 12 }}>
-                            Belum ada akun
-                          </span>
+                          <span style={{ color: "#94a3b8", fontSize: 12 }}>—</span>
                         )}
                       </td>
                       <td>
@@ -333,6 +386,70 @@ export default function MasterWaliPage() {
                       {can("master") && (
                         <td style={{ textAlign: "right" }}>
                           <div className="st-action-row">
+                            {access?.status === "ACCESS_NONE" && (
+                              <button
+                                type="button"
+                                className="st-btn-action edit"
+                                disabled={busy || linkedStudents.length === 0}
+                                onClick={() => void handleCreateAccess(g)}
+                                title={
+                                  linkedStudents.length === 0
+                                    ? "Hubungkan wali ke siswa terlebih dahulu"
+                                    : "Buat akun portal dan tautan aktivasi"
+                                }
+                              >
+                                <KeyRound size={15} />
+                                <span>Buat Akses Portal</span>
+                              </button>
+                            )}
+                            {access?.status === "ACCESS_PENDING" && (
+                              <button
+                                type="button"
+                                className="st-btn-action edit"
+                                disabled={busy}
+                                onClick={() => void handleIssueLink(g)}
+                                title="Buat tautan aktivasi baru (tautan lama tidak berlaku)"
+                              >
+                                <Send size={15} />
+                                <span>Kirim Ulang Tautan</span>
+                              </button>
+                            )}
+                            {access?.status === "ACCESS_ACTIVE" && (
+                              <button
+                                type="button"
+                                className="st-btn-action edit"
+                                disabled={busy}
+                                onClick={() => setConfirmAccess({ guardian: g, kind: "reset" })}
+                                title="Buat tautan atur ulang kata sandi"
+                              >
+                                <KeyRound size={15} />
+                                <span>Reset Sandi</span>
+                              </button>
+                            )}
+                            {(access?.status === "ACCESS_PENDING" || access?.status === "ACCESS_ACTIVE") && (
+                              <button
+                                type="button"
+                                className="st-btn-action delete"
+                                disabled={busy}
+                                onClick={() => setConfirmAccess({ guardian: g, kind: "disable" })}
+                                title="Nonaktifkan akses portal wali"
+                              >
+                                <UserX size={15} />
+                                <span>Nonaktifkan</span>
+                              </button>
+                            )}
+                            {access?.status === "ACCESS_DISABLED" && (
+                              <button
+                                type="button"
+                                className="st-btn-action edit"
+                                disabled={busy}
+                                onClick={() => void handleSetActive(g, true)}
+                                title="Aktifkan kembali akses portal wali"
+                              >
+                                <UserCheck size={15} />
+                                <span>Aktifkan</span>
+                              </button>
+                            )}
                             <button
                               type="button"
                               className="st-btn-action edit"
@@ -368,6 +485,53 @@ export default function MasterWaliPage() {
           spec={formConfig}
           close={() => setFormConfig(null)}
         />
+      )}
+
+      {/* Tautan akses portal (ditampilkan sekali) */}
+      {accessLink && (
+        <GuardianAccessModal
+          guardian={{ name: accessLink.guardian.name, phone: accessLink.guardian.phone }}
+          result={accessLink.result}
+          close={() => setAccessLink(null)}
+        />
+      )}
+
+      {/* Konfirmasi reset sandi / nonaktifkan akses */}
+      {confirmAccess && (
+        <Modal
+          title={confirmAccess.kind === "reset" ? "Reset Kata Sandi Wali" : "Nonaktifkan Akses Portal"}
+          close={() => !busy && setConfirmAccess(null)}
+        >
+          <div className="st-delete-modal-body">
+            {confirmAccess.kind === "reset" ? (
+              <p>
+                Buat tautan atur ulang kata sandi untuk <strong>{confirmAccess.guardian.name}</strong>?
+                Wali akan dikeluarkan dari semua perangkat dan baru bisa masuk lagi setelah membuat
+                kata sandi baru lewat tautan. Pastikan permintaan ini datang dari nomor WhatsApp
+                wali yang terdaftar ({confirmAccess.guardian.phone}).
+              </p>
+            ) : (
+              <p>
+                Nonaktifkan akses portal <strong>{confirmAccess.guardian.name}</strong>? Wali akan
+                langsung dikeluarkan dan tidak bisa masuk sampai akses diaktifkan kembali. Data wali,
+                siswa, dan riwayat pembayaran tidak terhapus.
+              </p>
+            )}
+            <div className="st-modal-actions" style={{ marginTop: 20 }}>
+              <button type="button" className="outline" disabled={busy} onClick={() => setConfirmAccess(null)}>
+                Batal
+              </button>
+              <button
+                type="button"
+                className={confirmAccess.kind === "reset" ? "" : "danger"}
+                disabled={busy}
+                onClick={() => void handleConfirmAccess()}
+              >
+                {confirmAccess.kind === "reset" ? "Ya, Buat Tautan Reset" : "Ya, Nonaktifkan"}
+              </button>
+            </div>
+          </div>
+        </Modal>
       )}
 
       {/* Delete Confirmation Modal */}

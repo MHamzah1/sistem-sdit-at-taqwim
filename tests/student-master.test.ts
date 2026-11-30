@@ -1756,7 +1756,7 @@ test("Audit Code Fixes (RED): sanitizeForAudit snake_case, doc enums, updateStud
     new Request("http://localhost:3000/api/auth/login", {
       method: "POST",
       headers: { origin: "http://localhost:3000", "content-type": "application/json" },
-      body: JSON.stringify({ email: "kepsek-auth@test.local", password: "PasswordKepsek123!" }),
+      body: JSON.stringify({ identifier: "kepsek-auth@test.local", password: "PasswordKepsek123!" }),
     }),
     db,
   );

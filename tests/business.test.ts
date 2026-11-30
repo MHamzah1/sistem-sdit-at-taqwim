@@ -118,7 +118,7 @@ test("PostgreSQL migration and all critical API flows", async (t) => {
         const count = await db.execute(
           sql`select count(*)::int as count from information_schema.tables where table_schema = 'public'`,
         );
-        assert.equal(count.rows[0].count, 40);
+        assert.equal(count.rows[0].count, 41);
         assert.equal(
           (await db.select(STUDENT_BASE_COLUMNS).from(s.students)).length,
           0,
@@ -130,7 +130,7 @@ test("PostgreSQL migration and all critical API flows", async (t) => {
       assert.equal(
         (
           await request("auth/login", "POST", {
-            email: f.email,
+            identifier: f.email,
             password: "wrong",
           })
         ).status,
@@ -309,7 +309,7 @@ test("PostgreSQL migration and all critical API flows", async (t) => {
             role,
           });
           const response = await request("auth/login", "POST", {
-            email,
+            identifier: email,
             password: f.password,
           });
           assert.equal(response.status, 200);
@@ -318,15 +318,19 @@ test("PostgreSQL migration and all critical API flows", async (t) => {
             cookie: response.headers.get("set-cookie")!.split(";")[0],
           };
         }
-        const guardian = await account("WALI_MURID");
-        guardianCookie = guardian.cookie;
         tuCookie = (await account("TU_KEUANGAN")).cookie;
         principalCookie = (await account("KEPALA_SEKOLAH")).cookie;
+        // Akun staf dibuat lewat POST /users; peran WALI_MURID ditolak (KF-21).
+        await post(
+          "users",
+          { name: "Wali", email: "wali@example.test", password: f.password, role: "WALI_MURID" },
+          cookie,
+          422,
+        );
         guardianId = (
           await post("guardians", {
             name: "Wali Pertama",
             phone: "081234567890",
-            userId: guardian.id,
           })
         ).id;
         const updatedGuardian = await request(
@@ -335,13 +339,33 @@ test("PostgreSQL migration and all critical API flows", async (t) => {
           {
             name: "Wali Pertama",
             phone: "+62 812 3456 7890",
-            userId: guardian.id,
           },
           cookie,
         );
         assert.equal(updatedGuardian.status, 200);
         assert.equal((await updatedGuardian.json()).phone, "6281234567890");
+        await post(
+          "guardians",
+          { name: "Wali Dengan userId", phone: "081299990001", userId: randomUUID() },
+          cookie,
+          422,
+        );
         await post("guardian-students", { guardianId, studentId }, cookie, 200);
+        // Akun wali lewat alur resmi: Buat Akses Portal → aktivasi (NIS anak) → login nomor WA.
+        const access = await post(`guardians/${guardianId}/access`, {}, tuCookie);
+        const accessToken = /#token=([0-9a-f]{64})$/.exec(access.link)![1];
+        await post(
+          "auth/activation",
+          { token: accessToken, nis: "TEST-1", password: f.password },
+          "",
+          200,
+        );
+        const guardianLogin = await request("auth/login", "POST", {
+          identifier: "081234567890",
+          password: f.password,
+        });
+        assert.equal(guardianLogin.status, 200);
+        guardianCookie = guardianLogin.headers.get("set-cookie")!.split(";")[0];
         const state = await (
           await request("state", "GET", undefined, guardianCookie)
         ).json();
@@ -914,7 +938,7 @@ test("PostgreSQL migration and all critical API flows", async (t) => {
       "login rememberMe controls session cookie Max-Age and expiration",
       async () => {
         const standardLogin = await request("auth/login", "POST", {
-          email: f.email,
+          identifier: f.email,
           password: f.password,
           rememberMe: false,
         });
@@ -924,7 +948,7 @@ test("PostgreSQL migration and all critical API flows", async (t) => {
         );
 
         const rememberLogin = await request("auth/login", "POST", {
-          email: f.email,
+          identifier: f.email,
           password: f.password,
           rememberMe: true,
         });
@@ -943,7 +967,7 @@ test("PostgreSQL migration and all critical API flows", async (t) => {
           401,
         );
         const response = await request("auth/login", "POST", {
-          email: f.email,
+          identifier: f.email,
           password: f.password,
         });
         const freshCookie = response.headers.get("set-cookie")!.split(";")[0];

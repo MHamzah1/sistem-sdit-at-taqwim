@@ -10,9 +10,9 @@ export function Badge({
   status: string;
   className?: string;
 }) {
-  const isGreen = ["PAID", "APPROVED", "ELIGIBLE", "ELIGIBLE_DISPENSATION"].includes(status);
-  const isRed = ["REJECTED", "NOT_ELIGIBLE", "OVERDUE"].includes(status);
-  const isNeutral = ["DRAFT", "ARCHIVED"].includes(status);
+  const isGreen = ["PAID", "APPROVED", "ELIGIBLE", "ELIGIBLE_DISPENSATION", "ACCESS_ACTIVE"].includes(status);
+  const isRed = ["REJECTED", "NOT_ELIGIBLE", "OVERDUE", "ACCESS_DISABLED"].includes(status);
+  const isNeutral = ["DRAFT", "ARCHIVED", "ACCESS_NONE"].includes(status);
 
   const variant = isGreen
     ? "success"

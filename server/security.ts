@@ -46,7 +46,8 @@ export function tokenHash(token: string) {
 export type Actor = {
   id: string;
   name: string;
-  email: string;
+  email: string | null;
+  phone?: string | null;
   roles: string[];
   permissions: string[];
 };
@@ -198,7 +199,12 @@ export async function actorFor(
   const user = requireValue(
     (
       await db
-        .select({ id: s.users.id, name: s.users.name, email: s.users.email })
+        .select({
+          id: s.users.id,
+          name: s.users.name,
+          email: s.users.email,
+          phone: s.users.phone,
+        })
         .from(s.users)
         .where(and(eq(s.users.id, userId), eq(s.users.active, true)))
     )[0],
@@ -230,8 +236,9 @@ export async function authenticate(db: Database, request: Request) {
     throw new HttpError(401, "Silakan masuk");
   const session = (
     await db
-      .select()
+      .select({ id: s.sessions.id, userId: s.sessions.userId, active: s.users.active })
       .from(s.sessions)
+      .innerJoin(s.users, eq(s.users.id, s.sessions.userId))
       .where(
         and(
           eq(s.sessions.tokenHash, tokenHash(token)),
@@ -241,6 +248,11 @@ export async function authenticate(db: Database, request: Request) {
   )[0];
   if (!session)
     throw new HttpError(401, "Sesi berakhir. Silakan masuk kembali");
+  if (!session.active) {
+    // Akun dinonaktifkan saat sesinya masih hidup: cabut sesi dan minta masuk ulang (bukan 404).
+    await db.delete(s.sessions).where(eq(s.sessions.id, session.id));
+    throw new HttpError(401, "Sesi berakhir. Silakan masuk kembali");
+  }
   return actorFor(db, session.userId);
 }
 export function csrf(request: Request) {
@@ -257,9 +269,10 @@ export function csrf(request: Request) {
 export function sessionCookie(token: string, maxAge = 28800) {
   return `taqwim_session=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${process.env.NODE_ENV === "production" || process.env.VERCEL ? "; Secure" : ""}`;
 }
-export async function limitLogin(db: Database, email: string, ip: string) {
-  // Durable limits for both source IP and account, shared by every Function instance.
-  for (const key of [tokenHash(`ip:${ip}`), tokenHash(`email:${email}`)]) {
+// Batas 20 percobaan per 15 menit per kunci, tahan lintas instance Function (tabel login_attempts).
+// Kunci disimpan sebagai HMAC sehingga IP/identitas tidak tersimpan mentah.
+export async function limitAttempts(db: Database, keys: string[]) {
+  for (const key of keys.map((k) => tokenHash(k))) {
     const result = await db
       .insert(s.loginAttempts)
       .values({ key, count: 1, resetAt: new Date(Date.now() + 900000) })
@@ -277,6 +290,10 @@ export async function limitLogin(db: Database, email: string, ip: string) {
         "Terlalu banyak percobaan. Coba kembali setelah 15 menit",
       );
   }
+}
+// identityKey sudah dinormalkan oleh pemanggil, mis. "email:a@b.id" atau "phone:6281…".
+export async function limitLogin(db: Database, identityKey: string, ip: string) {
+  await limitAttempts(db, [`ip:${ip}`, identityKey]);
 }
 export async function ownStudent(
   db: Database | Transaction,

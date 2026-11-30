@@ -19,7 +19,7 @@ import {
 
 export default function MasukPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
@@ -27,7 +27,16 @@ export default function MasukPage() {
   const [error, setError] = useState("");
   const [showHelpModal, setShowHelpModal] = useState(false);
   const [schoolPhone, setSchoolPhone] = useState("6281234567890");
+  const [activated, setActivated] = useState(false);
   const passwordInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    // Datang dari /aktivasi yang berhasil: tampilkan banner sukses lalu bersihkan query.
+    if (new URLSearchParams(window.location.search).get("aktivasi") === "berhasil") {
+      setActivated(true);
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }, []);
 
   useEffect(() => {
     api<{ schoolName?: string; phone?: string }>("public/school")
@@ -64,7 +73,7 @@ export default function MasukPage() {
 
     try {
       await api("auth/login", "POST", {
-        email: email.trim(),
+        identifier: identifier.trim(),
         password,
         rememberMe,
       });
@@ -73,7 +82,7 @@ export default function MasukPage() {
       setError(
         err instanceof Error
           ? err.message
-          : "Alamat email atau kata sandi tidak sesuai. Silakan periksa kembali.",
+          : "Email/nomor WhatsApp atau kata sandi tidak sesuai. Silakan periksa kembali.",
       );
     } finally {
       setBusy(false);
@@ -204,8 +213,18 @@ export default function MasukPage() {
           <div className="payoneer-form-area">
             <h2 className="payoneer-title">Masuk ke Sistem</h2>
             <p className="payoneer-subtitle">
-              Gunakan email atau akun pengguna Anda untuk mengakses sistem.
+              Staf sekolah masuk dengan email. Wali murid masuk dengan nomor
+              WhatsApp yang terdaftar di sekolah.
             </p>
+
+            {activated && !error && (
+              <div className="payoneer-success-box" role="status">
+                <CheckCircle2 size={16} style={{ flexShrink: 0 }} />
+                <span style={{ flex: 1 }}>
+                  Kata sandi berhasil dibuat. Silakan masuk dengan nomor WhatsApp Anda.
+                </span>
+              </div>
+            )}
 
             {/* Error Notification */}
             {error && (
@@ -231,19 +250,21 @@ export default function MasukPage() {
 
             {/* Login Form */}
             <form onSubmit={handleSubmit} noValidate>
-              {/* Field 1: Email / Username (Pill shape) */}
+              {/* Field 1: Email (staf) atau Nomor WhatsApp (wali) — Pill shape */}
               <div className="payoneer-field">
                 <input
-                  id="email"
-                  name="email"
-                  type="email"
+                  id="identifier"
+                  name="identifier"
+                  type="text"
                   required
                   autoFocus
                   autoComplete="username"
-                  aria-label="Email"
-                  placeholder="Email atau Nama Pengguna"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  aria-label="Email atau Nomor WhatsApp"
+                  placeholder="Email atau Nomor WhatsApp"
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
                   className="payoneer-input-pill"
                   disabled={busy}
                 />
@@ -415,12 +436,19 @@ export default function MasukPage() {
                 }}
               >
                 <li>
-                  <strong>Akun Wali Murid:</strong> Terdaftar otomatis saat
-                  pendaftaran siswa baru menggunakan nomor WhatsApp terdata.
+                  <strong>Akun Wali Murid:</strong> Akses portal dibuat oleh
+                  Tata Usaha. Anda akan menerima tautan aktivasi lewat WhatsApp
+                  untuk membuat kata sandi sendiri, lalu masuk dengan nomor
+                  WhatsApp yang terdaftar di sekolah.
                 </li>
                 <li>
-                  <strong>Reset Sandi:</strong> Untuk menjaga kerahasiaan data
-                  keuangan siswa, reset sandi dapat diverifikasi langsung oleh TU.
+                  <strong>Lupa Kata Sandi:</strong> Hubungi TU dari nomor
+                  WhatsApp yang terdaftar. TU akan mengirim tautan atur ulang
+                  kata sandi yang berlaku 72 jam dan hanya bisa dipakai sekali.
+                </li>
+                <li>
+                  <strong>Staf Sekolah:</strong> Masuk dengan email akun Anda.
+                  Reset sandi staf dilakukan oleh Administrator Sistem.
                 </li>
                 <li>
                   <strong>Jam Operasional TU:</strong> Senin – Jumat, pukul 07.30
@@ -445,7 +473,9 @@ export default function MasukPage() {
                 Tutup
               </button>
               <a
-                href={`https://wa.me/${schoolPhone}?text=Assalamu%27alaikum%20Tata%20Usaha%20SDIT%20AT-TAQWIM,%20saya%20ingin%20mengajukan%20reset%20kata%20sandi%20akun%20sistem.`}
+                href={`https://wa.me/${schoolPhone}?text=${encodeURIComponent(
+                  "Assalamu'alaikum Tata Usaha SDIT AT-TAQWIM, saya lupa kata sandi Portal Wali Murid. Mohon dikirimkan tautan atur ulang kata sandi.",
+                )}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="payoneer-submit-btn"

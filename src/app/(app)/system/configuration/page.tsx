@@ -120,7 +120,7 @@ const getRoleBadgeClass = (role?: string) => {
 };
 
 export default function SystemConfigurationPage() {
-  const { state, loading, save, can, actor, setToast, refresh } = useApp();
+  const { state, loading, save, can, actor, setToast, refresh, isGuardian } = useApp();
 
   const [activeTab, setActiveTab] = useState<TabType>("profil");
   const [searchUser, setSearchUser] = useState("");
@@ -157,8 +157,9 @@ export default function SystemConfigurationPage() {
       if (searchUser.trim()) {
         const q = searchUser.toLowerCase();
         const matchName = u.name.toLowerCase().includes(q);
-        const matchEmail = u.email.toLowerCase().includes(q);
-        if (!matchName && !matchEmail) return false;
+        const matchEmail = (u.email ?? "").toLowerCase().includes(q);
+        const matchPhone = (u.phone ?? "").includes(q);
+        if (!matchName && !matchEmail && !matchPhone) return false;
       }
       return true;
     });
@@ -178,7 +179,9 @@ export default function SystemConfigurationPage() {
   const handleChangePassword = () => {
     setFormConfig({
       title: "Ubah Kata Sandi Akun",
-      note: "Minimal 12 karakter. Demi keamanan, seluruh sesi login aktif pada perangkat lain akan dikeluarkan setelah kata sandi berhasil diperbarui.",
+      note: isGuardian
+        ? "Minimal 8 karakter, bukan nomor WhatsApp Anda atau NIS ananda, dan bukan sandi umum seperti 12345678, password, atau bismillah. Demi keamanan, Anda akan dikeluarkan dari semua perangkat setelah kata sandi diperbarui."
+        : "Minimal 12 karakter. Demi keamanan, seluruh sesi login aktif pada perangkat lain akan dikeluarkan setelah kata sandi berhasil diperbarui.",
       fields: [
         {
           key: "currentPassword",
@@ -188,7 +191,7 @@ export default function SystemConfigurationPage() {
         },
         {
           key: "newPassword",
-          label: "Kata Sandi Baru (Minimal 12 Karakter)",
+          label: isGuardian ? "Kata Sandi Baru (Minimal 8 Karakter)" : "Kata Sandi Baru (Minimal 12 Karakter)",
           type: "password",
           required: true,
         },
@@ -230,8 +233,8 @@ export default function SystemConfigurationPage() {
 
   const handleCreateUser = () => {
     setFormConfig({
-      title: "Buat Akun Pengguna Baru",
-      note: "Untuk akun dengan peran WALI_MURID, pastikan menghubungkan akun ke data siswa melalui menu Master Wali Murid.",
+      title: "Buat Akun Staf Baru",
+      note: "Formulir ini khusus akun staf sekolah. Akses Portal Wali Murid dibuat dari menu Master Data › Wali Murid lewat tombol \"Buat Akses Portal\".",
       fields: [
         { key: "name", label: "Nama Lengkap Pengguna", required: true },
         { key: "email", label: "Alamat Email (Username Login)", type: "email", required: true },
@@ -248,7 +251,6 @@ export default function SystemConfigurationPage() {
             { value: "SUPER_ADMIN", label: "SUPER_ADMIN (Administrator Sistem)" },
             { value: "TU_KEUANGAN", label: "TU_KEUANGAN (Tata Usaha & Kasir SPP)" },
             { value: "KEPALA_SEKOLAH", label: "KEPALA_SEKOLAH (Kepala Sekolah & Dispensasi)" },
-            { value: "WALI_MURID", label: "WALI_MURID (Portal Orang Tua)" },
           ],
           required: true,
         },
@@ -368,9 +370,9 @@ export default function SystemConfigurationPage() {
             <div className="st-idcard__row">
               <span className="st-idcard__label">
                 <Mail size={13} />
-                Email Login
+                {actor?.email ? "Email Login" : "Nomor WhatsApp Login"}
               </span>
-              <span className="st-idcard__value">{actor?.email}</span>
+              <span className="st-idcard__value">{actor?.email ?? actor?.phone}</span>
             </div>
             <div className="st-idcard__row">
               <span className="st-idcard__label">
@@ -1040,7 +1042,7 @@ export default function SystemConfigurationPage() {
                                   <strong className="st-user-name">{u.name}</strong>
                                 </div>
                               </td>
-                              <td>{u.email}</td>
+                              <td>{u.email ?? u.phone}</td>
                               <td>
                                 <span
                                   className={`st-status-pill ${

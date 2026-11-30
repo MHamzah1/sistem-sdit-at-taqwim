@@ -47,14 +47,25 @@ export const dispensationStatus = pgEnum("dispensation_status", [
   "APPROVED",
   "REJECTED",
 ]);
-export const users = pgTable("users", {
-  id: id(),
-  email: text("email").notNull().unique(),
-  name: text("name").notNull(),
-  passwordHash: text("password_hash").notNull(),
-  active: boolean("active").default(true).notNull(),
-  ...times(),
-});
+export const users = pgTable(
+  "users",
+  {
+    id: id(),
+    // Staf login dengan email; wali murid login dengan nomor WhatsApp (format 62…).
+    email: text("email").unique(),
+    phone: text("phone").unique(),
+    name: text("name").notNull(),
+    passwordHash: text("password_hash").notNull(),
+    active: boolean("active").default(true).notNull(),
+    // NULL = akun wali yang belum mengaktifkan akses lewat tautan (diisi NULL secara eksplisit
+    // oleh alur "Buat Akses Portal"). Jalur lain (init, akun staf, seeder) langsung aktif.
+    activatedAt: timestamp("activated_at", { withTimezone: true }).defaultNow(),
+    ...times(),
+  },
+  (t) => [
+    check("users_identity", sql`${t.email} is not null or ${t.phone} is not null`),
+  ],
+);
 export const roles = pgTable("roles", {
   id: id(),
   code: text("code").notNull().unique(),
@@ -109,6 +120,30 @@ export const loginAttempts = pgTable("login_attempts", {
   count: integer("count").default(0).notNull(),
   resetAt: timestamp("reset_at", { withTimezone: true }).notNull(),
 });
+// Token sekali pakai untuk aktivasi akun wali dan atur ulang kata sandi.
+// Hanya HMAC token yang disimpan; token asli tidak pernah masuk database.
+export const userTokens = pgTable(
+  "user_tokens",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .references(() => users.id)
+      .notNull(),
+    purpose: text("purpose").notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    failedAttempts: integer("failed_attempts").default(0).notNull(),
+    createdBy: uuid("created_by")
+      .references(() => users.id)
+      .notNull(),
+    ...times(),
+  },
+  (t) => [
+    index("user_tokens_user_idx").on(t.userId),
+    check("user_tokens_purpose", sql`${t.purpose} in ('ACTIVATION', 'RESET')`),
+  ],
+);
 export const academicYears = pgTable(
   "academic_years",
   {

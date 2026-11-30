@@ -35,7 +35,7 @@ export async function fixture() {
       db,
     );
   }
-  const login = await request("auth/login", "POST", { email, password });
+  const login = await request("auth/login", "POST", { identifier: email, password });
   if (login.status !== 200)
     throw new Error("Fixture login failed: " + (await login.text()));
   const cookie = login.headers.get("set-cookie")!.split(";")[0];

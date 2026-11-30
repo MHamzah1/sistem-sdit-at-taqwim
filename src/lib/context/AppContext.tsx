@@ -101,6 +101,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const isGuardian = state ? !can("read") : false;
   const actor = state?.actor || null;
 
+  // Sesi dicabut di server (akses dinonaktifkan, sandi direset, atau kedaluwarsa): keluar ke /masuk.
+  const handleSessionEnded = useCallback(
+    (e: unknown) => {
+      if (e instanceof ApiError && e.status === 401) {
+        setState(null);
+        router.push("/masuk");
+        return true;
+      }
+      return false;
+    },
+    [router],
+  );
+
   const run = useCallback(
     async (action: () => Promise<unknown>, message = "Data tersimpan") => {
       if (busy) return;
@@ -111,27 +124,33 @@ export function AppProvider({ children }: { children: ReactNode }) {
         await refresh();
         setToast(message);
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Permintaan gagal");
+        if (!handleSessionEnded(e))
+          setError(e instanceof Error ? e.message : "Permintaan gagal");
         throw e;
       } finally {
         setBusy(false);
       }
     },
-    [busy, refresh],
+    [busy, refresh, handleSessionEnded],
   );
 
   const save = useCallback(
     async (endpoint: string, values: unknown, id?: string) => {
-      const res = await api(
-        endpoint + (id ? "/" + id : ""),
-        id ? "PATCH" : "POST",
-        values,
-      );
-      await refresh();
-      setToast("Data tersimpan");
-      return res;
+      try {
+        const res = await api(
+          endpoint + (id ? "/" + id : ""),
+          id ? "PATCH" : "POST",
+          values,
+        );
+        await refresh();
+        setToast("Data tersimpan");
+        return res;
+      } catch (e) {
+        handleSessionEnded(e);
+        throw e;
+      }
     },
-    [refresh],
+    [refresh, handleSessionEnded],
   );
 
   const studentName = useCallback(

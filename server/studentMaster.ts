@@ -22,6 +22,7 @@ import {
   type Context,
 } from "./security";
 import { date, uuid, normalizePhone } from "./business";
+import { changeGuardianPhone } from "./guardianAccess";
 import { verifyStudentFile } from "./files";
 import {
   detectStudentSchemaMode,
@@ -2277,13 +2278,22 @@ export async function reviewProfileChange(
         }
       }
 
-      // 3. Apply guardian phone updates if present in patch
+      // 3. Apply guardian phone updates if present in patch.
+      // Dinormalkan dulu (62…) dan disinkronkan ke nomor login akun wali (KF-18);
+      // nomor tidak valid → 422 dan seluruh approval dibatalkan.
       const newPhone = patch.phone || patch.guardianPhone;
       if (newPhone) {
-        await tx
-          .update(s.guardians)
-          .set({ phone: newPhone, updatedAt: new Date() })
+        const [requesterGuardian] = await tx
+          .select({ id: s.guardians.id })
+          .from(s.guardians)
           .where(eq(s.guardians.userId, reqRecord.requestedBy));
+        if (requesterGuardian)
+          await changeGuardianPhone(
+            tx,
+            ctx,
+            requesterGuardian.id,
+            normalizePhone(String(newPhone)),
+          );
       }
     }
 

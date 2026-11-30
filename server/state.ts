@@ -3,6 +3,7 @@ import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import type { Database, Transaction } from "../src/db/client";
 import * as s from "../src/db/schema";
 import { isGuardian, isSchemaNotReady, type Actor } from "./security";
+import { guardianAccessMap, type GuardianAccess } from "./guardianAccess";
 
 export const STUDENT_BASE_COLUMNS = {
   id: s.students.id,
@@ -180,6 +181,7 @@ export async function readState(db: Database, actor: Actor) {
           id: s.users.id,
           name: s.users.name,
           email: s.users.email,
+          phone: s.users.phone,
           active: s.users.active,
         })
         .from(s.users)
@@ -262,6 +264,10 @@ export async function readState(db: Database, actor: Actor) {
     .select()
     .from(s.examCards)
     .where(scoped(s.examCards.studentId));
+  // Status akses portal hanya untuk staf yang mengelola/melihat data wali (KF-22).
+  const showAccess =
+    actor.permissions.includes("master") || actor.permissions.includes("finance");
+  const accessMap = showAccess ? await guardianAccessMap(db, guardians) : null;
   return {
     actor,
     students,
@@ -269,7 +275,10 @@ export async function readState(db: Database, actor: Actor) {
     payments,
     dispensations,
     eligibilities,
-    guardians,
+    guardians: guardians.map((g) => ({
+      ...g,
+      access: (accessMap?.get(g.id) ?? null) as GuardianAccess | null,
+    })),
     guardianStudents,
     academicYears,
     classes,

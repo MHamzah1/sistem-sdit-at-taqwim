@@ -83,6 +83,10 @@ export const statusLabels: Record<string, string> = {
   NOT_ELIGIBLE: "Belum layak",
   ELIGIBLE: "Layak ujian",
   ELIGIBLE_DISPENSATION: "Layak · Dispensasi",
+  ACCESS_NONE: "Belum ada akses",
+  ACCESS_PENDING: "Menunggu aktivasi",
+  ACCESS_ACTIVE: "Aktif",
+  ACCESS_DISABLED: "Nonaktif",
 };
 export const menuGroups = [
   { label: "", items: [["Dashboard", "/dashboard", "dashboard"]] },

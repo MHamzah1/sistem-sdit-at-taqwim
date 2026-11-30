@@ -12,7 +12,7 @@ async function main() {
     await db.transaction(async (tx) => {
       // 1. Ambil Akun Pengguna Dasar
       const usersList = await tx.select().from(s.users);
-      const userMap = new Map(usersList.map((u) => [u.email.toLowerCase(), u]));
+      const userMap = new Map(usersList.map((u) => [(u.email ?? "").toLowerCase(), u]));
 
       const adminUser = userMap.get("admin@attaqwim.sch.id");
       const tuUser = userMap.get("tu@attaqwim.sch.id");
@@ -110,27 +110,27 @@ async function main() {
       const guardianData = [
         {
           name: "Bpk. Hendra Pratama",
-          phone: "+6281211112222",
+          phone: "6281211112222",
           userId: waliUser.id, // Ditautkan ke akun login wali@attaqwim.sch.id
         },
         {
           name: "Ibu Rina Kusuma",
-          phone: "+6281233334444",
+          phone: "6281233334444",
           userId: null,
         },
         {
           name: "Bpk. Bambang Sutrisno",
-          phone: "+6281255556666",
+          phone: "6281255556666",
           userId: null,
         },
         {
           name: "Ibu Siti Rahmawati",
-          phone: "+6281277778888",
+          phone: "6281277778888",
           userId: null,
         },
         {
           name: "Bpk. Dian Permana",
-          phone: "+6281299990000",
+          phone: "6281299990000",
           userId: null,
         },
       ];
